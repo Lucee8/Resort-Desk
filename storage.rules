@@ -18,8 +18,9 @@ service firebase.storage {
 
     function isActiveStaffDoc() {
       return hasStaffDoc()
-        && staffData().isActive != false
-        && staffData().disabled != true
+        && staffData().get('isActive', true) != false
+        && staffData().get('disabled', false) != true
+        && ('role' in staffData())
         && staffData().role in [
           'Administrator',
           'General Manager',
@@ -37,15 +38,23 @@ service firebase.storage {
           request.auth.uid == 'hHUxZag1vXW1NnxYwe34iHodPqf2' ||
           firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid))
         )
-        && (!hasStaffDoc() || (staffData().isActive != false && staffData().disabled != true));
+        && (!hasStaffDoc() || (
+          staffData().get('isActive', true) != false &&
+          staffData().get('disabled', false) != true
+        ));
+    }
+
+    function legacyStaffData() {
+      return firestore.get(/databases/(default)/documents/staffProfiles/$(request.auth.uid)).data;
     }
 
     function hasLegacyStaffProfile() {
       return isSignedIn()
         && !hasStaffDoc()
         && firestore.exists(/databases/(default)/documents/staffProfiles/$(request.auth.uid))
-        && firestore.get(/databases/(default)/documents/staffProfiles/$(request.auth.uid)).data.disabled != true
-        && firestore.get(/databases/(default)/documents/staffProfiles/$(request.auth.uid)).data.isActive != false;
+        && legacyStaffData().get('disabled', false) != true
+        && legacyStaffData().get('isActive', true) != false
+        && ('role' in legacyStaffData());
     }
 
     function hasStorageRole(allowedRoles) {
@@ -59,7 +68,7 @@ service firebase.storage {
         )
         || (
           hasLegacyStaffProfile() &&
-          firestore.get(/databases/(default)/documents/staffProfiles/$(request.auth.uid)).data.role in allowedRoles
+          legacyStaffData().role in allowedRoles
         );
     }
 

@@ -30,8 +30,9 @@ service cloud.firestore {
 
     function isActiveStaffDoc() {
       return hasStaffDoc()
-        && staffData().isActive != false
-        && staffData().disabled != true
+        && staffData().get('isActive', true) != false
+        && staffData().get('disabled', false) != true
+        && ('role' in staffData())
         && staffData().role in [
           'Administrator',
           'General Manager',
@@ -49,15 +50,23 @@ service cloud.firestore {
           request.auth.uid == 'hHUxZag1vXW1NnxYwe34iHodPqf2' ||
           exists(/databases/$(database)/documents/admins/$(request.auth.uid))
         )
-        && (!hasStaffDoc() || (staffData().isActive != false && staffData().disabled != true));
+        && (!hasStaffDoc() || (
+          staffData().get('isActive', true) != false &&
+          staffData().get('disabled', false) != true
+        ));
+    }
+
+    function legacyStaffData() {
+      return get(/databases/$(database)/documents/staffProfiles/$(request.auth.uid)).data;
     }
 
     function hasLegacyStaffProfile() {
       return isSignedIn()
         && !hasStaffDoc()
         && exists(/databases/$(database)/documents/staffProfiles/$(request.auth.uid))
-        && get(/databases/$(database)/documents/staffProfiles/$(request.auth.uid)).data.disabled != true
-        && get(/databases/$(database)/documents/staffProfiles/$(request.auth.uid)).data.isActive != false;
+        && legacyStaffData().get('disabled', false) != true
+        && legacyStaffData().get('isActive', true) != false
+        && ('role' in legacyStaffData());
     }
 
     function isStaff() {
@@ -69,7 +78,7 @@ service cloud.firestore {
         || (isActiveStaffDoc() && staffData().role == 'Administrator')
         || (
           hasLegacyStaffProfile() &&
-          get(/databases/$(database)/documents/staffProfiles/$(request.auth.uid)).data.role in [
+          legacyStaffData().role in [
             'Administrator',
             'Admin',
             'Resort Owner',
@@ -84,7 +93,7 @@ service cloud.firestore {
         || (isActiveStaffDoc() && staffData().role == 'General Manager')
         || (
           hasLegacyStaffProfile() &&
-          get(/databases/$(database)/documents/staffProfiles/$(request.auth.uid)).data.role in [
+          legacyStaffData().role in [
             'General Manager',
             'Manager'
           ]
@@ -96,7 +105,7 @@ service cloud.firestore {
         || (isActiveStaffDoc() && staffData().role in allowedRoles)
         || (
           hasLegacyStaffProfile() &&
-          get(/databases/$(database)/documents/staffProfiles/$(request.auth.uid)).data.role in allowedRoles
+          legacyStaffData().role in allowedRoles
         );
     }
 
@@ -122,6 +131,7 @@ service cloud.firestore {
           'permissions',
           'department',
           'isActive',
+          'disabled',
           'profileImage',
           'createdAt',
           'updatedAt',
@@ -134,6 +144,7 @@ service cloud.firestore {
         && (!('department' in d) || (d.department is string && d.department.size() <= 80))
         && (!('profileImage' in d) || (d.profileImage is string && d.profileImage.size() <= 500))
         && (!('permissions' in d) || (d.permissions is list && d.permissions.size() <= 40))
+        && (!('disabled' in d) || d.disabled is bool)
         && d.role in [
           'Administrator',
           'General Manager',
@@ -226,7 +237,7 @@ service cloud.firestore {
           request.auth.uid == uid
           && request.resource.data.uid == resource.data.uid
           && request.resource.data.role == resource.data.role
-          && request.resource.data.disabled == resource.data.disabled
+          && request.resource.data.get('disabled', false) == resource.data.get('disabled', false)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'lastLoginAt', 'updatedAt'])
         )
       );
@@ -276,9 +287,27 @@ service cloud.firestore {
         hasStaffPerm('manage_bookings') ||
         hasStaffPerm('view_billing') ||
         hasStaffPerm('view_reports');
-      allow create, update: if isValidId(bookingId)
+      allow create: if isValidId(bookingId)
         && isValidBookingWrite()
-        && (hasStaffRole(['Receptionist']) || hasStaffPerm('manage_bookings') || hasStaffPerm('checkin_checkout'));
+        && (hasStaffRole(['Receptionist']) || hasStaffPerm('manage_bookings'));
+      allow update: if isValidId(bookingId)
+        && isValidBookingWrite()
+        && (
+          hasStaffRole(['Receptionist']) ||
+          hasStaffPerm('manage_bookings') ||
+          hasStaffPerm('checkin_checkout') ||
+          (
+            (hasStaffRole(['Accountant']) || hasStaffPerm('manage_billing') || hasStaffPerm('process_refunds'))
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'advancePaid',
+              'balanceDue',
+              'paymentStatus',
+              'payments',
+              'bookingStatus',
+              'updatedAt'
+            ])
+          )
+        );
       allow delete: if isValidId(bookingId) && (isManagerOrAdmin() || hasStaffPerm('delete_records'));
     }
 
@@ -634,7 +663,13 @@ service cloud.firestore {
     match /whatsappLogs/{logId} {
       allow get: if isValidId(logId) && (hasStaffRole(['Receptionist']) || hasStaffPerm('manage_whatsapp'));
       allow list: if hasStaffRole(['Receptionist']) || hasStaffPerm('manage_whatsapp');
-      allow create, update: if isValidId(logId) && (hasStaffRole(['Receptionist']) || hasStaffPerm('manage_whatsapp'));
+      allow create: if isValidId(logId) && (
+        hasStaffRole(['Receptionist', 'Accountant']) ||
+        hasStaffPerm('manage_whatsapp') ||
+        hasStaffPerm('manage_billing') ||
+        hasStaffPerm('manage_guests')
+      );
+      allow update: if isValidId(logId) && (hasStaffRole(['Receptionist']) || hasStaffPerm('manage_whatsapp'));
       allow delete: if isAdmin() && isValidId(logId);
     }
 

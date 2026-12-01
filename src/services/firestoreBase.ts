@@ -133,11 +133,24 @@ export async function testFirestoreConnection(): Promise<{
     await getDocFromServer(doc(db, '_health', 'connection'));
     return { status: 'connected' };
   } catch (error) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: unknown }).code || '').toLowerCase()
+        : '';
     const msg = error instanceof Error ? error.message : String(error);
-    if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')) {
+    const lowerMsg = msg.toLowerCase();
+    if (
+      code.includes('permission-denied') ||
+      lowerMsg.includes('permission') ||
+      lowerMsg.includes('insufficient')
+    ) {
       return { status: 'permission-denied', message: msg };
     }
-    if (msg.toLowerCase().includes('offline') || msg.toLowerCase().includes('network')) {
+    if (
+      code.includes('unavailable') ||
+      lowerMsg.includes('offline') ||
+      lowerMsg.includes('network')
+    ) {
       return { status: 'offline', message: msg };
     }
     return { status: 'error', message: msg };

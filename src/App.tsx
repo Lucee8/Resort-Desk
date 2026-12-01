@@ -117,6 +117,7 @@ export default function App() {
     hasPermission,
     firebaseConfigured,
     firestoreStatus,
+    firestoreMessage,
     openAuthModal,
     signOut,
     recheckFirestore,
@@ -192,7 +193,7 @@ export default function App() {
   const ensureFirestoreWritable = () => {
     if (firestoreStatus === 'permission-denied') {
       throw new Error(
-        'Cloud Firestore rules on resortdesk-mykonos are blocking writes. Deploy firestore.rules (`firebase deploy --only firestore:rules,storage`) and click Re-check Connection.'
+        'Cloud Firestore rules on resortdesk-mykonos are rejecting writes. Publish the updated firestore.rules in Firebase Console -> Firestore Database -> Rules, then click Re-check Connection.'
       );
     }
     if (firestoreStatus !== 'connected') {
@@ -1055,10 +1056,10 @@ export default function App() {
                 <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                 <div>
                   <p className="font-bold">
-                    Cloud Firestore Rules Deployment Pending on <span className="font-mono">resortdesk-mykonos</span>
+                    Cloud Firestore Rules Update Required on <span className="font-mono">resortdesk-mykonos</span>
                   </p>
                   <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
-                    Your Firebase session is active ({user?.email}), but live Cloud Firestore is rejecting reads/writes because the updated <code className="bg-amber-100 px-1 rounded">firestore.rules</code> file has not been deployed yet. Run <code className="bg-amber-100 px-1.5 py-0.5 rounded font-semibold">firebase deploy --only firestore:rules,storage,functions</code> in your Firebase project, then click Re-check.
+                    Your Firebase session is active ({user?.email}), but Cloud Firestore returned <code className="bg-amber-100 px-1 rounded">permission-denied</code>. Copy the updated <code className="bg-amber-100 px-1 rounded">firestore.rules</code> into Firebase Console &rarr; Firestore Database &rarr; Rules and click <strong>Publish</strong>, then click <strong>Re-check Connection</strong>.
                   </p>
                 </div>
               </div>
@@ -1068,6 +1069,27 @@ export default function App() {
                 className="px-3.5 py-2 bg-[#004B38] hover:bg-[#003D2E] text-white text-xs font-bold rounded-xl shrink-0 cursor-pointer"
               >
                 Re-check Connection
+              </button>
+            </div>
+          )}
+
+          {(firestoreStatus === 'offline' || firestoreStatus === 'error') && (
+            <div className="max-w-7xl mx-auto mb-5 bg-rose-50 border border-rose-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2 text-xs text-rose-800 font-semibold">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <span>
+                  {firestoreStatus === 'offline'
+                    ? 'Cloud Firestore appears offline or unreachable.'
+                    : 'Unable to verify Cloud Firestore connection.'}
+                  {firestoreMessage ? ` (${firestoreMessage})` : ''}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void recheckFirestore()}
+                className="px-3.5 py-2 bg-white border border-rose-200 text-rose-700 text-xs font-bold rounded-xl shrink-0 cursor-pointer"
+              >
+                Retry Connection
               </button>
             </div>
           )}
