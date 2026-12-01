@@ -189,6 +189,17 @@ export default function App() {
     }, 4500);
   };
 
+  const ensureFirestoreWritable = () => {
+    if (firestoreStatus === 'permission-denied') {
+      throw new Error(
+        'Cloud Firestore rules on resortdesk-mykonos are blocking writes. Deploy firestore.rules (`firebase deploy --only firestore:rules,storage`) and click Re-check Connection.'
+      );
+    }
+    if (firestoreStatus !== 'connected') {
+      throw new Error('Active Cloud Firestore connection required to save changes.');
+    }
+  };
+
   // Redirect authenticated active staff away from /login or away from root '/' when role lands elsewhere
   useEffect(() => {
     if (!firebaseConfigured || authLoading) return;
@@ -790,6 +801,7 @@ export default function App() {
     const targetBooking = bookings.find((b) => b.id === bookingId);
     if (!targetBooking) return;
     try {
+      ensureFirestoreWritable();
       await checkInBookingInFirestore(targetBooking);
       triggerToast(`Checked In: ${targetBooking.guestName} (${targetBooking.roomNumber}).`);
     } catch (err: any) {
@@ -806,6 +818,7 @@ export default function App() {
     const targetBooking = bookings.find((b) => b.id === bookingId);
     if (!targetBooking) return;
     try {
+      ensureFirestoreWritable();
       await checkOutBookingInFirestore(targetBooking);
       triggerToast(`Checked Out: ${targetBooking.guestName}. Housekeeping turnover queued.`);
     } catch (err: any) {
@@ -1036,6 +1049,29 @@ export default function App() {
           {/* Dynamic Navigation Content */}
           <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:p-8">
 
+          {firestoreStatus === 'permission-denied' && (
+            <div className="max-w-7xl mx-auto mb-5 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 text-xs text-amber-950">
+                <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold">
+                    Cloud Firestore Rules Deployment Pending on <span className="font-mono">resortdesk-mykonos</span>
+                  </p>
+                  <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
+                    Your Firebase session is active ({user?.email}), but live Cloud Firestore is rejecting reads/writes because the updated <code className="bg-amber-100 px-1 rounded">firestore.rules</code> file has not been deployed yet. Run <code className="bg-amber-100 px-1.5 py-0.5 rounded font-semibold">firebase deploy --only firestore:rules,storage,functions</code> in your Firebase project, then click Re-check.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void recheckFirestore()}
+                className="px-3.5 py-2 bg-[#004B38] hover:bg-[#003D2E] text-white text-xs font-bold rounded-xl shrink-0 cursor-pointer"
+              >
+                Re-check Connection
+              </button>
+            </div>
+          )}
+
           {firestoreError && firestoreStatus === 'connected' && (
             <div className="max-w-7xl mx-auto mb-5 bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-xs text-rose-800 font-semibold">
@@ -1233,6 +1269,7 @@ export default function App() {
                     triggerToast('Your role does not allow editing room rates.');
                     return;
                   }
+                  ensureFirestoreWritable();
                   await upsertCollectionDoc('roomCategories', updated);
                   triggerToast(`Pricing rates updated in Firestore for ${updated.name}`);
                 }}
@@ -1241,6 +1278,7 @@ export default function App() {
                     triggerToast('Your role does not allow adding room categories.');
                     return;
                   }
+                  ensureFirestoreWritable();
                   await upsertCollectionDoc('roomCategories', newC);
                   triggerToast(`New category ${newC.name} saved to Firestore!`);
                 }}
@@ -1249,6 +1287,7 @@ export default function App() {
                     triggerToast('Your role does not allow updating amenities.');
                     return;
                   }
+                  ensureFirestoreWritable();
                   await upsertCollectionDoc('propertyAmenities', updated);
                   triggerToast(`${updated.name} amenity status set to ${updated.status}`);
                 }}
@@ -1257,6 +1296,7 @@ export default function App() {
                     triggerToast('Your role does not allow adding amenities.');
                     return;
                   }
+                  ensureFirestoreWritable();
                   await upsertCollectionDoc('propertyAmenities', newA);
                   triggerToast(`Property amenity ${newA.name} added to Firestore!`);
                 }}
@@ -1265,6 +1305,7 @@ export default function App() {
                     triggerToast('Your role does not allow changing room status.');
                     return;
                   }
+                  ensureFirestoreWritable();
                   await updateRoomStatusInFirestore(roomId, status, note);
                   triggerToast(`Room status updated to ${status}`);
                 }}
@@ -1273,6 +1314,7 @@ export default function App() {
                     triggerToast('Your role does not allow editing blocked dates.');
                     return;
                   }
+                  ensureFirestoreWritable();
                   await saveBlockedDays(nextDays);
                   triggerToast(`Inventory calendar updated (${nextDays.length} blocked dates saved).`);
                 }}
@@ -1311,6 +1353,7 @@ export default function App() {
                     triggerToast('Your role does not allow editing guest profiles.');
                     return;
                   }
+                  ensureFirestoreWritable();
                   await upsertCollectionDoc('guests', updated);
                   triggerToast(`CRM profile updated in Firestore for ${updated.name}`);
                 }}
@@ -1319,6 +1362,7 @@ export default function App() {
                     triggerToast('Your role does not allow adding guest profiles.');
                     return;
                   }
+                  ensureFirestoreWritable();
                   const saved = await createOrMergeGuestCRM(newGuest);
                   triggerToast(`Guest profile saved to Firestore for ${saved.name}`);
                 }}
@@ -1346,6 +1390,7 @@ export default function App() {
                     triggerToast('Only an Administrator can save system settings.');
                     return;
                   }
+                  ensureFirestoreWritable();
                   await saveResortSettings(nextSettings);
                   setSettings(nextSettings);
                 }}
@@ -1378,6 +1423,7 @@ export default function App() {
                 staffMembers={staffMembers}
                 openMaintenanceCount={openMaintenanceCount}
                 onSaveTask={async (updatedTask) => {
+                  ensureFirestoreWritable();
                   await saveHousekeepingTaskAndSyncRoom(updatedTask, rooms);
                 }}
                 onNavigateMaintenance={() => navigateToModule('maintenance')}
