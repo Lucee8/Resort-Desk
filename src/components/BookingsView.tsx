@@ -12,6 +12,7 @@ import {
   Booking,
   BookingPaymentMethod,
   GuestCRM,
+  RoomCategory,
   RoomUnit,
 } from '../types';
 import {
@@ -50,6 +51,7 @@ import { MobileFilterState } from './bookings/MobileFilterModal';
 interface BookingsViewProps {
   bookings: Booking[];
   rooms: RoomUnit[];
+  categories?: RoomCategory[];
   guests: GuestCRM[];
   loading?: boolean;
   errorMsg?: string | null;
@@ -65,6 +67,7 @@ interface BookingsViewProps {
 export default function BookingsView({
   bookings,
   rooms,
+  categories,
   guests,
   loading = false,
   errorMsg = null,
@@ -427,6 +430,7 @@ export default function BookingsView({
 
             {/* Filter & Date Toolbar */}
             <BookingToolbar
+              categories={categories}
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
               categoryFilter={categoryFilter}
@@ -554,6 +558,7 @@ export default function BookingsView({
             <MobileBookingsView
               bookings={bookings}
               rooms={rooms}
+              categories={categories}
               mobileFilters={mobileFilters}
               onUpdateFilters={(next) => {
                 setMobileFilters(next);
@@ -591,6 +596,7 @@ export default function BookingsView({
       {showReservationModal && (
         <NewReservationModal
           rooms={rooms}
+          categories={categories}
           existingBookings={bookings}
           existingGuests={guests}
           prefillRoom={prefillSlot?.room}

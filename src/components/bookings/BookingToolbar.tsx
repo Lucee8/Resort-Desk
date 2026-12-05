@@ -10,13 +10,15 @@ import {
   X,
 } from 'lucide-react';
 import { formatRangeLabel } from '../../utils/bookingUtils';
-import { ROOM_CATEGORIES_META } from '../../services/bookingsService';
+import { RoomCategory } from '../../types';
+import { resolveDynamicCategoryNames } from '../rooms/categorySafetyUtils';
 
 export type BookingViewMode = 'timeline' | 'table' | 'month';
 export type RangeDaysOption = 7 | 14 | 30;
 export type StatusTabFilter = 'All' | 'Confirmed' | 'Checked-in' | 'Pending' | 'Maint.';
 
 interface BookingToolbarProps {
+  categories?: RoomCategory[];
   searchQuery: string;
   onSearchChange: (q: string) => void;
   categoryFilter: string;
@@ -34,6 +36,7 @@ interface BookingToolbarProps {
 }
 
 export default function BookingToolbar({
+  categories,
   searchQuery,
   onSearchChange,
   categoryFilter,
@@ -50,6 +53,7 @@ export default function BookingToolbar({
   onViewModeChange,
 }: BookingToolbarProps) {
   const tabs: StatusTabFilter[] = ['All', 'Confirmed', 'Checked-in', 'Pending', 'Maint.'];
+  const categoryNames = resolveDynamicCategoryNames(categories);
 
   return (
     <div className="flex flex-col gap-3 w-full">
@@ -84,8 +88,8 @@ export default function BookingToolbar({
             onChange={(e) => onCategoryChange(e.target.value)}
             className="px-3 py-2 bg-white border border-[#E9ECE9] rounded-xl text-xs font-bold text-[#17221F] focus:outline-none focus:border-[#004B38] cursor-pointer shadow-2xs"
           >
-            <option value="All">All Room Categories ({ROOM_CATEGORIES_META.length} Types)</option>
-            {ROOM_CATEGORIES_META.map((cat) => (
+            <option value="All">All Room Categories ({categoryNames.length} Types)</option>
+            {categoryNames.map((cat) => (
               <option key={cat} value={cat}>
                 {cat}
               </option>

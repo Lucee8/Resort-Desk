@@ -19,7 +19,7 @@ import {
   Menu,
   MoreHorizontal,
 } from 'lucide-react';
-import { Booking, RoomUnit } from '../../types';
+import { Booking, RoomCategory, RoomUnit } from '../../types';
 import {
   formatFullDate,
   formatINR,
@@ -38,6 +38,7 @@ export type MobileBookingsScreen = 'dashboard' | 'list' | 'details' | 'filter';
 interface MobileBookingsViewProps {
   bookings: Booking[];
   rooms: RoomUnit[];
+  categories?: RoomCategory[];
   mobileFilters: MobileFilterState;
   onUpdateFilters: (f: MobileFilterState) => void;
   recentSearches: string[];
@@ -58,6 +59,7 @@ interface MobileBookingsViewProps {
 export default function MobileBookingsView({
   bookings,
   rooms,
+  categories,
   mobileFilters,
   onUpdateFilters,
   recentSearches,
@@ -128,6 +130,7 @@ export default function MobileBookingsView({
         initialFilters={mobileFilters}
         bookings={bookings}
         rooms={rooms}
+        categories={categories}
         recentSearches={recentSearches}
         onClearRecent={onClearRecent}
         onApply={(next) => {

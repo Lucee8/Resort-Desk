@@ -12,6 +12,7 @@ import {
   Booking,
   BookingSourceChannel,
   BookingStatusType,
+  RoomCategory,
   RoomUnit,
 } from '../../types';
 import {
@@ -23,7 +24,7 @@ import {
   resolveBookingDatesISO,
   SOURCE_CHANNELS,
 } from '../../utils/bookingUtils';
-import { ROOM_CATEGORIES_META } from '../../services/bookingsService';
+import { resolveDynamicCategoryNames } from '../rooms/categorySafetyUtils';
 
 export interface MobileFilterState {
   searchQuery: string;
@@ -40,6 +41,7 @@ interface MobileFilterModalProps {
   initialFilters: MobileFilterState;
   bookings: Booking[];
   rooms: RoomUnit[];
+  categories?: RoomCategory[];
   recentSearches: string[];
   onClearRecent: () => void;
   onApply: (filters: MobileFilterState) => void;
@@ -92,6 +94,7 @@ export default function MobileFilterModal({
   initialFilters,
   bookings,
   rooms,
+  categories,
   recentSearches,
   onClearRecent,
   onApply,
@@ -99,6 +102,7 @@ export default function MobileFilterModal({
 }: MobileFilterModalProps) {
   const [draft, setDraft] = useState<MobileFilterState>(initialFilters);
   const todayISO = getTodayISO();
+  const categoryNames = resolveDynamicCategoryNames(categories);
 
   const activeCount = useMemo(() => {
     let c = 0;
@@ -394,8 +398,10 @@ export default function MobileFilterModal({
             <span className="text-[10px] font-semibold text-[#777F7B]">Mykonos Cottage</span>
           </div>
 
-          {ROOM_CATEGORIES_META.map((cat) => {
-            const catRooms = rooms.filter((r) => r.categoryName === cat);
+          {categoryNames.map((cat) => {
+            const catRooms = rooms.filter(
+              (r) => r.categoryName.trim().toLowerCase() === cat.trim().toLowerCase()
+            );
             const unitNames = catRooms.map((r) => r.roomName.replace('Cottage ', '')).join(', ');
             const avail = catRooms.filter((r) =>
               isRoomAvailableForRange(

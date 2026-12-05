@@ -58,6 +58,7 @@ import {
 import {
   subscribeCollection,
   upsertCollectionDoc,
+  deleteCollectionDoc,
   subscribeBlockedDays,
   saveBlockedDays,
   createOrMergeGuestCRM,
@@ -401,9 +402,9 @@ export default function App() {
     if (rooms.length === 0) return categories;
     return categories.map((cat) => {
       const matchedCount = rooms.filter(
-        (r) => r.categoryName.toLowerCase() === cat.name.toLowerCase()
+        (r) => r.categoryName.trim().toLowerCase() === cat.name.trim().toLowerCase()
       ).length;
-      return matchedCount > 0 ? { ...cat, activeCount: matchedCount } : cat;
+      return { ...cat, activeCount: matchedCount };
     });
   }, [categories, rooms]);
 
@@ -1295,7 +1296,7 @@ export default function App() {
                   }
                   ensureFirestoreWritable();
                   await upsertCollectionDoc('roomCategories', updated);
-                  triggerToast(`Pricing rates updated in Firestore for ${updated.name}`);
+                  triggerToast(`Category "${updated.name}" updated in Firestore.`);
                 }}
                 onAddCategory={async (newC) => {
                   if (!hasPermission('manage_rooms')) {
@@ -1305,6 +1306,49 @@ export default function App() {
                   ensureFirestoreWritable();
                   await upsertCollectionDoc('roomCategories', newC);
                   triggerToast(`New category ${newC.name} saved to Firestore!`);
+                }}
+                onDeleteCategory={async (categoryId) => {
+                  if (!hasPermission('manage_rooms')) {
+                    triggerToast('Your role does not allow deleting room categories.');
+                    return;
+                  }
+                  ensureFirestoreWritable();
+                  const target = categories.find((c) => c.id === categoryId);
+                  if (!target) {
+                    triggerToast('Category not found or already deleted.');
+                    return;
+                  }
+                  const catLower = target.name.trim().toLowerCase();
+                  const assignedRooms = rooms.filter(
+                    (r) =>
+                      r.categoryName.trim().toLowerCase() === catLower ||
+                      r.categoryName.trim() === target.id
+                  );
+                  if (assignedRooms.length > 0) {
+                    throw new Error(
+                      `Cannot delete "${target.name}" because ${assignedRooms.length} room(s) are assigned to it. Reassign those rooms first.`
+                    );
+                  }
+                  const assignedRoomIds = new Set(assignedRooms.map((r) => r.id));
+                  const activeRefs = bookings.filter((b) => {
+                    if (b.bookingStatus === 'Cancelled' || b.bookingStatus === 'Checked-out') {
+                      return false;
+                    }
+                    const bCat = (b.roomCategory || '').trim().toLowerCase();
+                    const bType = (b.roomType || '').trim().toLowerCase();
+                    return (
+                      bCat === catLower ||
+                      bType === catLower ||
+                      (b.roomId ? assignedRoomIds.has(b.roomId) : false)
+                    );
+                  });
+                  if (activeRefs.length > 0) {
+                    throw new Error(
+                      `Cannot delete "${target.name}" while ${activeRefs.length} active or upcoming reservation(s) reference it.`
+                    );
+                  }
+                  await deleteCollectionDoc('roomCategories', categoryId);
+                  triggerToast(`Deleted category "${target.name}" from Firestore.`);
                 }}
                 onUpdateAmenity={async (updated) => {
                   if (!hasPermission('manage_rooms')) {
@@ -1427,6 +1471,7 @@ export default function App() {
               <BookingsView
                 bookings={bookings}
                 rooms={rooms}
+                categories={syncedCategories}
                 guests={guestsCRM}
                 loading={dataLoading}
                 errorMsg={firestoreError}
@@ -1508,6 +1553,7 @@ export default function App() {
         <NewReservationModal
           onClose={() => setShowBookingModal(false)}
           rooms={rooms}
+          categories={syncedCategories}
           existingBookings={bookings}
           existingGuests={guestsCRM}
           onSubmitBooking={async (newB, room) => {

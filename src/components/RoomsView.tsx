@@ -1,22 +1,13 @@
 import React, { useState, useMemo } from 'react';
 import {
   Plus,
-  ChevronRight,
   Wrench,
   Eye,
   CheckCircle2,
   MoreVertical,
-  Edit3,
-  Compass,
-  Palmtree,
-  Wifi,
-  Flame,
-  Coffee,
   X,
   Sparkles,
-  BedDouble,
   Sliders,
-  Wind,
   Calendar,
 } from 'lucide-react';
 import {
@@ -32,6 +23,9 @@ import { useAuth } from '../context/AuthContext';
 import RoomManagementHeader from './rooms/RoomManagementHeader';
 import RoomKpiCards from './rooms/RoomKpiCards';
 import RoomInventorySection from './rooms/RoomInventorySection';
+import RoomCategoriesSection from './rooms/RoomCategoriesSection';
+import EditCategoryModal from './rooms/EditCategoryModal';
+import DeleteCategoryModal from './rooms/DeleteCategoryModal';
 
 interface RoomsViewProps {
   categories: RoomCategory[];
@@ -43,6 +37,7 @@ interface RoomsViewProps {
   blockedDays: number[];
   onUpdateCategory: (category: RoomCategory) => Promise<void> | void;
   onAddCategory: (category: RoomCategory) => Promise<void> | void;
+  onDeleteCategory?: (categoryId: string) => Promise<void> | void;
   onUpdateAmenity: (amenity: PropertyAmenity) => Promise<void> | void;
   onAddAmenity: (amenity: PropertyAmenity) => Promise<void> | void;
   onUpdateRoomStatus: (
@@ -65,6 +60,7 @@ export default function RoomsView({
   blockedDays,
   onUpdateCategory,
   onAddCategory,
+  onDeleteCategory,
   onUpdateAmenity,
   onAddAmenity,
   onUpdateRoomStatus,
@@ -78,6 +74,7 @@ export default function RoomsView({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [editingCategory, setEditingCategory] = useState<RoomCategory | null>(null);
+  const [deletingCategory, setDeletingCategory] = useState<RoomCategory | null>(null);
   const [isUpdateRatesOpen, setIsUpdateRatesOpen] = useState(false);
   const [isNewCategoryOpen, setIsNewCategoryOpen] = useState(false);
   const [isNewAmenityOpen, setIsNewAmenityOpen] = useState(false);
@@ -131,19 +128,21 @@ export default function RoomsView({
     );
   }, [categories, searchQuery]);
 
-  const handleSaveCategoryPrice = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveEditedCategory = async (updated: RoomCategory) => {
     if (!canManageRooms) {
-      triggerToast('Manager or Administrator permission is required to edit room tariffs.');
-      return;
+      throw new Error('Manager or Administrator permission is required to edit room categories.');
     }
-    if (!editingCategory) return;
-    try {
-      await onUpdateCategory(editingCategory);
-      setEditingCategory(null);
-    } catch (err: any) {
-      triggerToast(err?.message || 'Failed updating category rate in Firestore.');
+    await onUpdateCategory(updated);
+  };
+
+  const handleConfirmDeleteCategory = async (categoryId: string) => {
+    if (!canManageRooms) {
+      throw new Error('Manager or Administrator permission is required to delete room categories.');
     }
+    if (!onDeleteCategory) {
+      throw new Error('Category deletion handler is unavailable.');
+    }
+    await onDeleteCategory(categoryId);
   };
 
   const handleDayClick = async (dayNum: number) => {
@@ -238,48 +237,7 @@ export default function RoomsView({
     }
   };
 
-  const renderCategoryIcon = (type: string) => {
-    switch (type) {
-      case 'suite':
-        return (
-          <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-teal-800">
-            <BedDouble className="w-5 h-5" />
-          </div>
-        );
-      case 'sea-view':
-        return (
-          <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-700">
-            <Wind className="w-5 h-5" />
-          </div>
-        );
-      case 'cottage':
-        return (
-          <div className="w-10 h-10 rounded-xl bg-orange-50 border border-orange-100 flex items-center justify-center text-orange-700">
-            <Palmtree className="w-5 h-5" />
-          </div>
-        );
-      default:
-        return (
-          <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-700">
-            <Compass className="w-5 h-5" />
-          </div>
-        );
-    }
-  };
 
-  const renderAmenityTagIcon = (amenityName: string) => {
-    const lowercase = amenityName.toLowerCase();
-    if (lowercase.includes('wifi') || lowercase.includes('wi-fi')) {
-      return <Wifi className="w-3.5 h-3.5 text-slate-400" />;
-    }
-    if (lowercase.includes('pool') || lowercase.includes('bath') || lowercase.includes('shower')) {
-      return <Flame className="w-3.5 h-3.5 text-slate-400" />;
-    }
-    if (lowercase.includes('bar') || lowercase.includes('espresso') || lowercase.includes('dining')) {
-      return <Coffee className="w-3.5 h-3.5 text-slate-400" />;
-    }
-    return <Sparkles className="w-3.5 h-3.5 text-slate-400" />;
-  };
 
   const activeMaintenanceTickets = useMemo(
     () => maintenanceTickets.filter((t) => t.status !== 'Closed' && t.status !== 'Resolved'),
@@ -335,85 +293,15 @@ export default function RoomsView({
         />
 
         {/* SECTION 1: ROOM CATEGORIES */}
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Room Categories</h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Manage cottage segments and base tariff values.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsAllCategoriesOpen(true)}
-              className="text-xs font-bold text-teal-800 hover:text-teal-950 flex items-center gap-1 cursor-pointer"
-            >
-              <span>View All Categories</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {filteredCategories.map((cat) => (
-              <div
-                key={cat.id}
-                id={`room-cat-card-${cat.id}`}
-                className="bg-white rounded-3xl border border-slate-200/70 p-6 shadow-sm hover:shadow-md transition-all relative flex flex-col justify-between min-h-[190px] group"
-              >
-                <div>
-                  <div className="flex justify-between items-start mb-3">
-                    {renderCategoryIcon(cat.iconType)}
-                    <span className="px-2.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-bold rounded-full">
-                      {cat.activeCount} Active
-                    </span>
-                  </div>
-
-                  <h3 className="font-bold text-sm text-slate-900 group-hover:text-teal-900 transition-colors">
-                    {cat.name}
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                    {cat.description}
-                  </p>
-
-                  <div className="flex flex-wrap gap-2 mt-4">
-                    {cat.amenities.map((amenity, idx) => (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-50 border border-slate-200/70 rounded-lg text-[10px] font-bold text-slate-500"
-                      >
-                        {renderAmenityTagIcon(amenity)}
-                        <span>{amenity}</span>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex justify-between items-center border-t border-slate-100 pt-4 mt-5">
-                  <div>
-                    <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
-                      Base Rate
-                    </span>
-                    <p className="text-base font-extrabold text-teal-900 mt-0.5">
-                      {formatINR(cat.basePrice)}
-                      <span className="text-xs font-normal text-slate-400">/night</span>
-                    </p>
-                  </div>
-
-                  {canManageRooms && (
-                    <button
-                      type="button"
-                      onClick={() => setEditingCategory(cat)}
-                      className="p-2 bg-slate-50 hover:bg-slate-100 text-slate-500 hover:text-slate-800 rounded-xl transition-colors border border-slate-200 cursor-pointer"
-                      title="Edit Rate Values"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <RoomCategoriesSection
+          categories={categories}
+          filteredCategories={filteredCategories}
+          rooms={rooms}
+          canManageRooms={canManageRooms}
+          onViewAllCategories={() => setIsAllCategoriesOpen(true)}
+          onEditCategory={(cat) => setEditingCategory(cat)}
+          onRequestDeleteCategory={(cat) => setDeletingCategory(cat)}
+        />
 
         {/* SECTION 2: SEASONAL PRICING ADJUSTMENTS */}
         <div className="bg-white rounded-3xl border border-slate-200/70 p-6 shadow-sm">
@@ -444,7 +332,9 @@ export default function RoomsView({
                   <th className="py-2.5 font-bold text-slate-500">Weekday</th>
                   <th className="py-2.5 font-bold text-slate-500">Weekend</th>
                   <th className="py-2.5 font-bold text-slate-500">Peak Season</th>
-                  <th className="py-2.5 text-right font-bold text-slate-500">Action</th>
+                  {canManageRooms && (
+                    <th className="py-2.5 text-right font-bold text-slate-500">Action</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -454,15 +344,18 @@ export default function RoomsView({
                     <td className="py-4 font-semibold text-slate-700">{formatINR(cat.basePrice)}</td>
                     <td className="py-4 font-bold text-orange-700">{formatINR(cat.weekendPrice)}</td>
                     <td className="py-4 font-bold text-teal-800">{formatINR(cat.peakPrice)}</td>
-                    <td className="py-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setEditingCategory(cat)}
-                        className="p-1 hover:bg-slate-200 rounded-lg text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
-                      >
-                        <MoreVertical className="w-4 h-4" />
-                      </button>
-                    </td>
+                    {canManageRooms && (
+                      <td className="py-4 text-right">
+                        <button
+                          type="button"
+                          aria-label={`Edit ${cat.name}`}
+                          onClick={() => setEditingCategory(cat)}
+                          className="p-1 hover:bg-slate-200 rounded-lg text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -675,85 +568,26 @@ export default function RoomsView({
         </div>
       </div>
 
-      {/* MODAL 1: EDIT CATEGORY RATE DIALOG */}
+      {/* MODAL 1: EDIT CATEGORY DIALOG */}
       {editingCategory && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 max-w-md w-full p-6 shadow-2xl">
-            <div className="flex justify-between items-center pb-3 border-b border-slate-100 mb-4">
-              <h3 className="font-bold text-slate-900">Update Rates: {editingCategory.name}</h3>
-              <button
-                type="button"
-                onClick={() => setEditingCategory(null)}
-                className="p-1 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <EditCategoryModal
+          category={editingCategory}
+          existingCategories={categories}
+          rooms={rooms}
+          onClose={() => setEditingCategory(null)}
+          onSave={handleSaveEditedCategory}
+        />
+      )}
 
-            <form onSubmit={handleSaveCategoryPrice} className="space-y-4">
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                  Weekday Rate (₹)
-                </label>
-                <input
-                  type="number"
-                  value={editingCategory.basePrice}
-                  onChange={(e) =>
-                    setEditingCategory({ ...editingCategory, basePrice: Number(e.target.value) })
-                  }
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                  Weekend Rate (₹)
-                </label>
-                <input
-                  type="number"
-                  value={editingCategory.weekendPrice}
-                  onChange={(e) =>
-                    setEditingCategory({
-                      ...editingCategory,
-                      weekendPrice: Number(e.target.value),
-                    })
-                  }
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                  Peak Season Rate (₹)
-                </label>
-                <input
-                  type="number"
-                  value={editingCategory.peakPrice}
-                  onChange={(e) =>
-                    setEditingCategory({ ...editingCategory, peakPrice: Number(e.target.value) })
-                  }
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-bold"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-3 text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => setEditingCategory(null)}
-                  className="px-4 py-2 border border-slate-200 text-slate-500 hover:bg-slate-50 rounded-xl cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-teal-900 text-white rounded-xl hover:bg-teal-950 cursor-pointer"
-                >
-                  Save Changes
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {/* SAFE DELETE CATEGORY CONFIRMATION DIALOG */}
+      {deletingCategory && (
+        <DeleteCategoryModal
+          category={deletingCategory}
+          rooms={rooms}
+          bookings={bookings}
+          onClose={() => setDeletingCategory(null)}
+          onConfirmDelete={handleConfirmDeleteCategory}
+        />
       )}
 
       {/* MODAL 2: UPDATE ALL RATES */}

@@ -17,6 +17,7 @@ import {
   BookingSourceChannel,
   GuestCRM,
   MealPlanType,
+  RoomCategory,
   RoomUnit,
 } from '../../types';
 import {
@@ -32,10 +33,12 @@ import {
   MEAL_PLAN_RATES_PER_PERSON,
   SOURCE_CHANNELS,
 } from '../../utils/bookingUtils';
-import { ROOM_CATEGORIES_META, uploadGuestIdDocument } from '../../services/bookingsService';
+import { uploadGuestIdDocument } from '../../services/bookingsService';
+import { resolveDynamicCategoryNames } from '../rooms/categorySafetyUtils';
 
 interface NewReservationModalProps {
   rooms: RoomUnit[];
+  categories?: RoomCategory[];
   existingBookings: Booking[];
   existingGuests: GuestCRM[];
   prefillRoom?: RoomUnit | null;
@@ -56,6 +59,7 @@ const PAYMENT_MODES: BookingPaymentMethod[] = ['UPI / GPay', 'Cash', 'Card', 'NE
 
 export default function NewReservationModal({
   rooms,
+  categories,
   existingBookings,
   existingGuests,
   prefillRoom,
@@ -69,13 +73,27 @@ export default function NewReservationModal({
   const defaultCheckOut =
     editingBooking?.checkOutDateISO || addDaysISO(defaultCheckIn, 2);
 
+  const dynamicCategoryNames = useMemo(() => {
+    const names = resolveDynamicCategoryNames(categories);
+    if (
+      editingBooking?.roomCategory &&
+      !names.some((n) => n.toLowerCase() === editingBooking.roomCategory.toLowerCase())
+    ) {
+      return [...names, editingBooking.roomCategory];
+    }
+    return names;
+  }, [categories, editingBooking?.roomCategory]);
+
   // Step 1: Stay Dates & Room Allocation
   const [checkInISO, setCheckInISO] = useState(defaultCheckIn);
   const [checkOutISO, setCheckOutISO] = useState(defaultCheckOut);
   const [adults, setAdults] = useState(editingBooking?.adults || 2);
   const [children, setChildren] = useState(editingBooking?.children || 0);
   const [selectedCategory, setSelectedCategory] = useState<string>(
-    editingBooking?.roomCategory || prefillRoom?.categoryName || 'Private Pool Villa'
+    editingBooking?.roomCategory ||
+      prefillRoom?.categoryName ||
+      dynamicCategoryNames[0] ||
+      'Private Pool Villa'
   );
   const [selectedRoomId, setSelectedRoomId] = useState<string>(
     editingBooking?.roomId || prefillRoom?.id || ''
@@ -138,8 +156,10 @@ export default function NewReservationModal({
 
   // Compute live available rooms per category for [checkInISO, checkOutISO)
   const categoryStats = useMemo(() => {
-    return ROOM_CATEGORIES_META.map((cat) => {
-      const catRooms = rooms.filter((r) => r.categoryName === cat);
+    return dynamicCategoryNames.map((cat) => {
+      const catRooms = rooms.filter(
+        (r) => r.categoryName.trim().toLowerCase() === cat.trim().toLowerCase()
+      );
       const availRooms =
         nights > 0
           ? catRooms.filter((r) =>
@@ -152,7 +172,13 @@ export default function NewReservationModal({
               )
             )
           : [];
-      const minRate = catRooms.length > 0 ? Math.min(...catRooms.map((r) => r.ratePerNight)) : 0;
+      const catMeta = categories?.find(
+        (c) => c.name.trim().toLowerCase() === cat.trim().toLowerCase()
+      );
+      const minRate =
+        catRooms.length > 0
+          ? Math.min(...catRooms.map((r) => r.ratePerNight))
+          : catMeta?.basePrice || 0;
       return {
         category: cat,
         totalUnits: catRooms.length,
@@ -161,7 +187,16 @@ export default function NewReservationModal({
         minRate,
       };
     });
-  }, [rooms, existingBookings, checkInISO, checkOutISO, nights, editingBooking?.id]);
+  }, [
+    dynamicCategoryNames,
+    categories,
+    rooms,
+    existingBookings,
+    checkInISO,
+    checkOutISO,
+    nights,
+    editingBooking?.id,
+  ]);
 
   const availableRoomsInCategory = useMemo(() => {
     const found = categoryStats.find((c) => c.category === selectedCategory);
