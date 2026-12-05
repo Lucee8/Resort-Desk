@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
   Plus,
-  Search,
   ChevronRight,
   Wrench,
   Eye,
@@ -21,6 +20,8 @@ import {
   Calendar,
 } from 'lucide-react';
 import {
+  Booking,
+  HousekeepingTask,
   RoomCategory,
   PropertyAmenity,
   RoomUnit,
@@ -28,12 +29,17 @@ import {
 } from '../types';
 import { formatINR } from '../utils/bookingUtils';
 import { useAuth } from '../context/AuthContext';
+import RoomManagementHeader from './rooms/RoomManagementHeader';
+import RoomKpiCards from './rooms/RoomKpiCards';
+import RoomInventorySection from './rooms/RoomInventorySection';
 
 interface RoomsViewProps {
   categories: RoomCategory[];
   rooms: RoomUnit[];
   amenities: PropertyAmenity[];
   maintenanceTickets: MaintenanceTicket[];
+  bookings?: Booking[];
+  housekeeping?: HousekeepingTask[];
   blockedDays: number[];
   onUpdateCategory: (category: RoomCategory) => Promise<void> | void;
   onAddCategory: (category: RoomCategory) => Promise<void> | void;
@@ -54,6 +60,8 @@ export default function RoomsView({
   rooms,
   amenities,
   maintenanceTickets,
+  bookings = [],
+  housekeeping = [],
   blockedDays,
   onUpdateCategory,
   onAddCategory,
@@ -108,6 +116,8 @@ export default function RoomsView({
         r.roomName.toLowerCase().includes(q) ||
         r.roomNumber.toLowerCase().includes(q) ||
         r.categoryName.toLowerCase().includes(q) ||
+        r.floorOrWing.toLowerCase().includes(q) ||
+        r.subtitle.toLowerCase().includes(q) ||
         r.status.toLowerCase().includes(q)
     );
   }, [rooms, searchQuery]);
@@ -276,20 +286,10 @@ export default function RoomsView({
     [maintenanceTickets]
   );
 
-  const statusBadgeClass = (status: RoomUnit['status']) => {
-    switch (status) {
-      case 'Available':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-      case 'Occupied':
-        return 'bg-sky-50 text-sky-700 border-sky-200';
-      case 'Deep Clean':
-        return 'bg-amber-50 text-amber-800 border-amber-200';
-      case 'Maintenance':
-        return 'bg-rose-50 text-rose-700 border-rose-200';
-      default:
-        return 'bg-slate-100 text-slate-700 border-slate-200';
-    }
-  };
+  const availableRoomsCount = useMemo(
+    () => rooms.filter((r) => r.status === 'Available').length,
+    [rooms]
+  );
 
   return (
     <div
@@ -297,129 +297,42 @@ export default function RoomsView({
       className="flex flex-col xl:flex-row w-full bg-[#f8fafc] font-sans text-slate-800 min-h-full"
     >
       {/* MAIN CONTENT */}
-      <div className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-8 min-w-0">
-        {/* Header Row */}
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between pb-4 border-b border-slate-200/60 gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-teal-950 flex items-center gap-2">
-              <span>Cottages &amp; Room Management</span>
-            </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Live status for {rooms.length} Mykonos Cottage units, seasonal tariff tiers, inventory locks, and maintenance sync.
-            </p>
-          </div>
+      <div className="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-7 min-w-0">
+        {/* Stage 1 Header */}
+        <RoomManagementHeader
+          totalRooms={rooms.length}
+          totalCategories={categories.length}
+          availableCount={availableRoomsCount}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          canManageRooms={canManageRooms}
+          onAddCategoryClick={() => setIsNewCategoryOpen(true)}
+        />
 
-          <div className="flex items-center gap-3 w-full md:w-auto">
-            <div className="relative flex-1 md:w-64">
-              <span className="absolute inset-y-0 left-3 flex items-center text-slate-400">
-                <Search className="w-4 h-4" />
-              </span>
-              <input
-                type="text"
-                placeholder="Search cottage or category..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-teal-700 transition-all text-slate-700 shadow-sm"
-              />
-            </div>
+        {/* Stage 1 KPI Strip */}
+        <RoomKpiCards
+          rooms={rooms}
+          bookings={bookings}
+          housekeeping={housekeeping}
+          maintenanceTickets={maintenanceTickets}
+        />
 
-            {canManageRooms && (
-              <button
-                type="button"
-                onClick={() => setIsNewCategoryOpen(true)}
-                className="px-3.5 py-2 bg-teal-800 hover:bg-teal-900 text-white font-bold text-xs rounded-xl flex items-center gap-1 shadow transition-all whitespace-nowrap cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Category</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* SECTION 0: LIVE COTTAGE UNITS GRID */}
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Live Cottage Units ({filteredRooms.length})</h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Update housekeeping/maintenance status directly in Cloud Firestore.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-              <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                {rooms.filter((r) => r.status === 'Available').length} Available
-              </span>
-              <span className="px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
-                {rooms.filter((r) => r.status === 'Occupied').length} Occupied
-              </span>
-              <span className="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-                {rooms.filter((r) => r.status === 'Maintenance').length} Maint.
-              </span>
-            </div>
-          </div>
-
-          {filteredRooms.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400">
-              No cottage units match your search filter.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredRooms.map((room) => (
-                <div
-                  key={room.id}
-                  className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex flex-col justify-between gap-3"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-slate-900">{room.roomName}</span>
-                        <span
-                          className={`px-2 py-0.5 text-[10px] font-bold rounded-full border ${statusBadgeClass(
-                            room.status
-                          )}`}
-                        >
-                          {room.status}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        {room.categoryName} • {room.floorOrWing}
-                      </p>
-                    </div>
-                    <span className="text-xs font-extrabold text-teal-900">
-                      {formatINR(room.ratePerNight)}/nt
-                    </span>
-                  </div>
-
-                  {room.maintenanceNote && (
-                    <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/70 rounded-lg px-2.5 py-1">
-                      Note: {room.maintenanceNote}
-                    </p>
-                  )}
-
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
-                    <span className="text-[10px] text-slate-400 font-semibold">
-                      Max {room.maxAdults}A + {room.maxChildren}C
-                    </span>
-                    <select
-                      aria-label={`Status for ${room.roomName}`}
-                      disabled={updatingRoomId === room.id || !canUpdateRoomStatus}
-                      value={room.status}
-                      onChange={(e) =>
-                        void handleRoomStatusChange(room, e.target.value as RoomUnit['status'])
-                      }
-                      className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-teal-700 cursor-pointer disabled:opacity-60"
-                    >
-                      <option value="Available">Available</option>
-                      <option value="Occupied">Occupied</option>
-                      <option value="Deep Clean">Deep Clean</option>
-                      <option value="Maintenance">Maintenance</option>
-                    </select>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        {/* Stage 1 Room & Cottage Inventory */}
+        <RoomInventorySection
+          rooms={rooms}
+          filteredRooms={filteredRooms}
+          bookings={bookings}
+          housekeeping={housekeeping}
+          maintenanceTickets={maintenanceTickets}
+          searchQuery={searchQuery}
+          onClearSearch={() => setSearchQuery('')}
+          canUpdateRoomStatus={canUpdateRoomStatus}
+          updatingRoomId={updatingRoomId}
+          onRoomStatusChange={(room, nextStatus) =>
+            void handleRoomStatusChange(room, nextStatus)
+          }
+          onOpenMaintenanceModule={onOpenMaintenanceModule}
+        />
 
         {/* SECTION 1: ROOM CATEGORIES */}
         <div>

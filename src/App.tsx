@@ -1285,6 +1285,8 @@ export default function App() {
                 rooms={rooms}
                 amenities={propertyAmenities}
                 maintenanceTickets={maintenanceTickets}
+                bookings={bookings}
+                housekeeping={housekeeping}
                 blockedDays={blockedDays}
                 onUpdateCategory={async (updated) => {
                   if (!hasPermission('manage_rooms')) {
