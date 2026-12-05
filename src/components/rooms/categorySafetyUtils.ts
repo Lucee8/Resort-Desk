@@ -1,5 +1,5 @@
 import { Booking, RoomCategory, RoomUnit } from '../../types';
-import { ROOM_CATEGORIES_META } from '../../services/bookingsService';
+import { ROOM_CATEGORIES_META } from '../../utils/bookingUtils';
 
 export interface CategoryDeletionAnalysis {
   assignedRooms: RoomUnit[];
@@ -34,15 +34,25 @@ export function analyzeCategoryDeletionSafety(
 ): CategoryDeletionAnalysis {
   const assignedRooms = getAssignedRoomsForCategory(category, rooms);
   const assignedRoomIds = new Set(assignedRooms.map((r) => r.id));
+  const assignedRoomNumbers = new Set(
+    assignedRooms
+      .map((r) => (r.roomNumber || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
   const catNameLower = category.name.trim().toLowerCase();
+  const catId = category.id.trim();
 
   const matchingBookings = bookings.filter((b) => {
-    const bCat = (b.roomCategory || '').trim().toLowerCase();
-    const bType = (b.roomType || '').trim().toLowerCase();
+    const bCatRaw = (b.roomCategory || '').trim();
+    const bTypeRaw = (b.roomType || '').trim();
+    const bRoomNum = (b.roomNumber || '').trim().toLowerCase();
     return (
-      bCat === catNameLower ||
-      bType === catNameLower ||
-      (b.roomId ? assignedRoomIds.has(b.roomId) : false)
+      bCatRaw.toLowerCase() === catNameLower ||
+      bCatRaw === catId ||
+      bTypeRaw.toLowerCase() === catNameLower ||
+      bTypeRaw === catId ||
+      (b.roomId ? assignedRoomIds.has(b.roomId) : false) ||
+      (bRoomNum ? assignedRoomNumbers.has(bRoomNum) : false)
     );
   });
 
@@ -69,7 +79,7 @@ export function analyzeCategoryDeletionSafety(
     blockReasons.push(
       `${activeBookings.length} active or upcoming ${
         activeBookings.length === 1 ? 'reservation references' : 'reservations reference'
-      } "${category.name}". Complete or reassign active stays before deleting this category.`
+      } "${category.name}". Complete, cancel, or reassign active stays before deleting this category.`
     );
   }
 

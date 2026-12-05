@@ -40,6 +40,7 @@ import {
   getTodayISO,
   hasDateOverlap,
   resolveBookingDatesISO,
+  ROOM_CATEGORIES_META,
 } from '../utils/bookingUtils';
 
 export const MYKONOS_ROOM_UNITS: RoomUnit[] = [
@@ -151,13 +152,7 @@ export const MYKONOS_ROOM_UNITS: RoomUnit[] = [
   },
 ];
 
-export const ROOM_CATEGORIES_META = [
-  'Deluxe Sea Facing',
-  'Beachfront King',
-  'Private Pool Villa',
-  'Heritage Family Suite',
-  'Garden Cocoon Suite',
-] as const;
+export { ROOM_CATEGORIES_META };
 
 export function subscribeBookings(
   onData: (bookings: Booking[]) => void,

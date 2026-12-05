@@ -20,6 +20,7 @@ import {
 } from '../types';
 import { formatINR } from '../utils/bookingUtils';
 import { useAuth } from '../context/AuthContext';
+import { isAdministratorRole } from '../config/permissions';
 import RoomManagementHeader from './rooms/RoomManagementHeader';
 import RoomKpiCards from './rooms/RoomKpiCards';
 import RoomInventorySection from './rooms/RoomInventorySection';
@@ -68,8 +69,9 @@ export default function RoomsView({
   onOpenMaintenanceModule,
   triggerToast,
 }: RoomsViewProps) {
-  const { hasPermission } = useAuth();
+  const { role, hasPermission } = useAuth();
   const canManageRooms = hasPermission('manage_rooms');
+  const canDeleteCategories = isAdministratorRole(role);
   const canUpdateRoomStatus = hasPermission('update_room_status') || canManageRooms;
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -136,8 +138,8 @@ export default function RoomsView({
   };
 
   const handleConfirmDeleteCategory = async (categoryId: string) => {
-    if (!canManageRooms) {
-      throw new Error('Manager or Administrator permission is required to delete room categories.');
+    if (!canDeleteCategories) {
+      throw new Error('Only an Administrator can delete room categories.');
     }
     if (!onDeleteCategory) {
       throw new Error('Category deletion handler is unavailable.');
@@ -298,6 +300,7 @@ export default function RoomsView({
           filteredCategories={filteredCategories}
           rooms={rooms}
           canManageRooms={canManageRooms}
+          canDeleteCategories={canDeleteCategories}
           onViewAllCategories={() => setIsAllCategoriesOpen(true)}
           onEditCategory={(cat) => setEditingCategory(cat)}
           onRequestDeleteCategory={(cat) => setDeletingCategory(cat)}
@@ -585,6 +588,8 @@ export default function RoomsView({
           category={deletingCategory}
           rooms={rooms}
           bookings={bookings}
+          isAdministrator={canDeleteCategories}
+          currentRoleLabel={role}
           onClose={() => setDeletingCategory(null)}
           onConfirmDelete={handleConfirmDeleteCategory}
         />

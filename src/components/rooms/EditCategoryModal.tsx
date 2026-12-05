@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   AlertCircle,
   BedDouble,
+  CheckCircle2,
   Palmtree,
   Plus,
   Wind,
@@ -9,6 +10,7 @@ import {
 } from 'lucide-react';
 import { RoomCategory, RoomUnit } from '../../types';
 import { getAssignedRoomsForCategory } from './categorySafetyUtils';
+import { renderCategoryIconBadge } from './RoomCategoriesSection';
 
 interface EditCategoryModalProps {
   category: RoomCategory;
@@ -59,6 +61,7 @@ export default function EditCategoryModal({
     category.iconType || 'cottage'
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const assignedRooms = getAssignedRoomsForCategory(category, rooms);
@@ -91,6 +94,7 @@ export default function EditCategoryModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setSuccessMsg(null);
 
     const trimmedName = name.trim();
     const trimmedDesc = description.trim();
@@ -118,22 +122,22 @@ export default function EditCategoryModal({
       return;
     }
 
-    if (!Number.isFinite(basePrice) || basePrice <= 0) {
-      setErrorMsg('Weekday / base price must be a positive number.');
+    if (!basePriceStr.trim() || !Number.isFinite(basePrice) || basePrice <= 0) {
+      setErrorMsg('Base / weekday price must be a positive number greater than 0.');
       return;
     }
-    if (!Number.isFinite(weekendPrice) || weekendPrice <= 0) {
-      setErrorMsg('Weekend price must be a positive number.');
+    if (!weekendPriceStr.trim() || !Number.isFinite(weekendPrice) || weekendPrice <= 0) {
+      setErrorMsg('Weekend price must be a positive number greater than 0.');
       return;
     }
-    if (!Number.isFinite(peakPrice) || peakPrice <= 0) {
-      setErrorMsg('Peak season price must be a positive number.');
+    if (!peakPriceStr.trim() || !Number.isFinite(peakPrice) || peakPrice <= 0) {
+      setErrorMsg('Peak season price must be a positive number greater than 0.');
       return;
     }
 
     const updated: RoomCategory = {
       ...category,
-      id: category.id, // Explicitly preserve existing document ID
+      id: category.id, // Preserve existing Firestore document ID & unrelated fields
       name: trimmedName,
       description: trimmedDesc,
       basePrice: Math.round(basePrice),
@@ -146,6 +150,7 @@ export default function EditCategoryModal({
     setSaving(true);
     try {
       await onSave(updated);
+      setSuccessMsg(`Saved "${trimmedName}" to Cloud Firestore.`);
       onClose();
     } catch (err) {
       setErrorMsg(
@@ -155,6 +160,9 @@ export default function EditCategoryModal({
       setSaving(false);
     }
   };
+
+  const selectedIconMeta =
+    ICON_OPTIONS.find((opt) => opt.value === iconType) || ICON_OPTIONS[0];
 
   return (
     <div
@@ -171,7 +179,7 @@ export default function EditCategoryModal({
               Edit Room Category
             </h3>
             <p className="text-[11px] text-[#66726D] mt-0.5 tabular-nums">
-              Preserves category ID <span className="font-mono">{category.id}</span>
+              Document ID <span className="font-mono">{category.id}</span> · Merge update
             </p>
           </div>
           <button
@@ -185,11 +193,28 @@ export default function EditCategoryModal({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto text-xs">
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="p-6 space-y-4 overflow-y-auto text-xs"
+        >
           {errorMsg && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2">
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2"
+            >
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {successMsg && (
+            <div
+              role="status"
+              className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[#004B38] flex items-start gap-2"
+            >
+              <CheckCircle2 className="w-4 h-4 text-[#004B38] shrink-0 mt-0.5" />
+              <span>{successMsg}</span>
             </div>
           )}
 
@@ -200,12 +225,12 @@ export default function EditCategoryModal({
                 {assignedRooms.length === 1 ? 'cottage currently uses' : 'cottages currently use'}{' '}
                 &ldquo;{category.name}&rdquo;.
               </strong>{' '}
-              Renaming this category updates the category record only and will not modify existing
-              room or reservation documents.
+              Renaming this category updates the category document only and preserves existing
+              room and reservation records.
             </div>
           )}
 
-          {/* Category Name */}
+          {/* 1. Category Name */}
           <div>
             <label
               htmlFor="edit-cat-name"
@@ -224,7 +249,7 @@ export default function EditCategoryModal({
             />
           </div>
 
-          {/* Description */}
+          {/* 2. Description */}
           <div>
             <label
               htmlFor="edit-cat-desc"
@@ -238,46 +263,19 @@ export default function EditCategoryModal({
               onChange={(e) => setDescription(e.target.value)}
               rows={2}
               placeholder="Describe coastal views, layout, and signature guest experience..."
-              className="w-full px-3 py-2 rounded-xl border border-[#DCE2DE] bg-white text-xs text-[#17221F] focus:outline-none focus:border-[#004B38] resize-none"
+              className="w-full px-3 py-2 rounded-xl border border-[#DCE2DE] bg-white text-xs text-[#17221F] focus:outline-none focus:border-[#004B38] resize-y"
               required
             />
           </div>
 
-          {/* Icon Type */}
-          <div>
-            <span className="block text-[11px] font-semibold text-[#4A5550] mb-1.5">
-              Category Icon
-            </span>
-            <div className="grid grid-cols-3 gap-2">
-              {ICON_OPTIONS.map(({ value, label, Icon }) => {
-                const selected = iconType === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setIconType(value)}
-                    className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                      selected
-                        ? 'bg-[#004B38] border-[#004B38] text-white'
-                        : 'bg-[#FAFBF9] border-[#DCE2DE] text-[#4A5550] hover:border-[#004B38]/50'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Pricing Grid */}
+          {/* 3, 4, 5. Base, Weekend, Peak Prices */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label
                 htmlFor="edit-cat-base"
                 className="block text-[11px] font-semibold text-[#4A5550] mb-1.5"
               >
-                Weekday / Base (₹) *
+                Base Price (₹) *
               </label>
               <input
                 id="edit-cat-base"
@@ -296,7 +294,7 @@ export default function EditCategoryModal({
                 htmlFor="edit-cat-weekend"
                 className="block text-[11px] font-semibold text-[#4A5550] mb-1.5"
               >
-                Weekend (₹) *
+                Weekend Price (₹) *
               </label>
               <input
                 id="edit-cat-weekend"
@@ -315,7 +313,7 @@ export default function EditCategoryModal({
                 htmlFor="edit-cat-peak"
                 className="block text-[11px] font-semibold text-[#4A5550] mb-1.5"
               >
-                Peak Season (₹) *
+                Peak Price (₹) *
               </label>
               <input
                 id="edit-cat-peak"
@@ -330,7 +328,7 @@ export default function EditCategoryModal({
             </div>
           </div>
 
-          {/* Amenities Editor */}
+          {/* 6. Amenities Editor */}
           <div>
             <label
               htmlFor="edit-cat-amenity-input"
@@ -402,6 +400,56 @@ export default function EditCategoryModal({
                     }`}
                   >
                     {active ? `✓ ${preset}` : `+ ${preset}`}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 7. Category Icon + Live Visible Preview */}
+          <div>
+            <span className="block text-[11px] font-semibold text-[#4A5550] mb-1.5">
+              Category Icon
+            </span>
+
+            {/* Visible Icon Preview */}
+            <div
+              data-testid="edit-category-icon-preview"
+              className="mb-2.5 p-3 rounded-xl bg-[#FAFBF9] border border-[#E6EAE7] flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                {renderCategoryIconBadge(iconType)}
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#17221F] truncate">
+                    {name.trim() || 'Category Name'}
+                  </p>
+                  <p className="text-[11px] text-[#66726D] truncate">
+                    Icon preview: {selectedIconMeta.label}
+                  </p>
+                </div>
+              </div>
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#004B38] bg-[#EFF5F2] border border-[#D4DFD9] px-2 py-0.5 rounded-md shrink-0">
+                Card Preview
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {ICON_OPTIONS.map(({ value, label, Icon }) => {
+                const selected = iconType === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setIconType(value)}
+                    className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      selected
+                        ? 'bg-[#004B38] border-[#004B38] text-white'
+                        : 'bg-[#FAFBF9] border-[#DCE2DE] text-[#4A5550] hover:border-[#004B38]/50'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{label}</span>
                   </button>
                 );
               })}

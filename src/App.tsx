@@ -41,6 +41,8 @@ import { ProtectedRoute, RoleGuard } from './components/auth/RouteGuards';
 
 import { useAuth } from './context/AuthContext';
 import { useRouter } from './context/RouterContext';
+import { isAdministratorRole } from './config/permissions';
+import { analyzeCategoryDeletionSafety } from './components/rooms/categorySafetyUtils';
 import { resortDetails } from './data';
 import { initialSettingsData } from './data/settingsData';
 
@@ -1291,8 +1293,9 @@ export default function App() {
                 blockedDays={blockedDays}
                 onUpdateCategory={async (updated) => {
                   if (!hasPermission('manage_rooms')) {
-                    triggerToast('Your role does not allow editing room rates.');
-                    return;
+                    const msg = 'Your role does not allow editing room categories.';
+                    triggerToast(msg);
+                    throw new Error(msg);
                   }
                   ensureFirestoreWritable();
                   await upsertCollectionDoc('roomCategories', updated);
@@ -1308,9 +1311,10 @@ export default function App() {
                   triggerToast(`New category ${newC.name} saved to Firestore!`);
                 }}
                 onDeleteCategory={async (categoryId) => {
-                  if (!hasPermission('manage_rooms')) {
-                    triggerToast('Your role does not allow deleting room categories.');
-                    return;
+                  if (!isAdministratorRole(role)) {
+                    const msg = 'Administrator authorization is required to delete room categories.';
+                    triggerToast(msg);
+                    throw new Error(msg);
                   }
                   ensureFirestoreWritable();
                   const target = categories.find((c) => c.id === categoryId);
@@ -1318,33 +1322,11 @@ export default function App() {
                     triggerToast('Category not found or already deleted.');
                     return;
                   }
-                  const catLower = target.name.trim().toLowerCase();
-                  const assignedRooms = rooms.filter(
-                    (r) =>
-                      r.categoryName.trim().toLowerCase() === catLower ||
-                      r.categoryName.trim() === target.id
-                  );
-                  if (assignedRooms.length > 0) {
+                  const analysis = analyzeCategoryDeletionSafety(target, rooms, bookings);
+                  if (!analysis.isSafeToDelete) {
                     throw new Error(
-                      `Cannot delete "${target.name}" because ${assignedRooms.length} room(s) are assigned to it. Reassign those rooms first.`
-                    );
-                  }
-                  const assignedRoomIds = new Set(assignedRooms.map((r) => r.id));
-                  const activeRefs = bookings.filter((b) => {
-                    if (b.bookingStatus === 'Cancelled' || b.bookingStatus === 'Checked-out') {
-                      return false;
-                    }
-                    const bCat = (b.roomCategory || '').trim().toLowerCase();
-                    const bType = (b.roomType || '').trim().toLowerCase();
-                    return (
-                      bCat === catLower ||
-                      bType === catLower ||
-                      (b.roomId ? assignedRoomIds.has(b.roomId) : false)
-                    );
-                  });
-                  if (activeRefs.length > 0) {
-                    throw new Error(
-                      `Cannot delete "${target.name}" while ${activeRefs.length} active or upcoming reservation(s) reference it.`
+                      analysis.blockReasons.join(' ') ||
+                        `Cannot delete "${target.name}" due to active dependencies.`
                     );
                   }
                   await deleteCollectionDoc('roomCategories', categoryId);

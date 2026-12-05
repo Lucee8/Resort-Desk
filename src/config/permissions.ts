@@ -338,6 +338,10 @@ export function hasPermission(
   return permissions.includes(required);
 }
 
+export function isAdministratorRole(role: StaffAccountRole | null | undefined): boolean {
+  return role === 'Administrator';
+}
+
 export function canAccessModule(
   role: StaffAccountRole | null,
   permissions: PermissionAction[],

@@ -10,6 +10,14 @@ import { initialBillingGSTSettings, initialWhatsAppConfig } from '../data/settin
 
 export const PROPERTY_SETTINGS_STORAGE_KEY = 'resortdesk_settings_v2';
 
+export const ROOM_CATEGORIES_META = [
+  'Deluxe Sea Facing',
+  'Beachfront King',
+  'Private Pool Villa',
+  'Heritage Family Suite',
+  'Garden Cocoon Suite',
+] as const;
+
 /**
  * Formats an integer/number in Indian Rupees without trailing paise unless needed.
  */
