@@ -176,10 +176,158 @@ export function isRoomAvailableForRange(
   bookings: Booking[],
   checkInISO: string,
   checkOutISO: string,
-  excludeBookingId?: string
+  excludeBookingId?: string,
+  currentBookingRoomId?: string
 ): boolean {
   if (room.status === 'Maintenance') return false;
+  const todayISO = getTodayISO();
+  const overlapsToday = Boolean(checkInISO && checkOutISO && checkInISO <= todayISO && checkOutISO > todayISO);
+  if (
+    overlapsToday &&
+    room.id !== currentBookingRoomId &&
+    (room.status === 'Deep Clean' || room.status === 'Occupied')
+  ) {
+    return false;
+  }
   return !getRoomConflict(room, bookings, checkInISO, checkOutISO, excludeBookingId);
+}
+
+export function doesRoomBelongToCategory(
+  room: RoomUnit,
+  categoryName: string,
+  categoryId?: string
+): boolean {
+  if (categoryId && room.categoryId && room.categoryId.trim() === categoryId.trim()) {
+    return true;
+  }
+  const normalizedCatName = categoryName.trim().toLowerCase();
+  const roomCat = (room.categoryName || '').trim();
+  return (
+    roomCat.toLowerCase() === normalizedCatName ||
+    Boolean(categoryId && roomCat === categoryId.trim())
+  );
+}
+
+export type CategoryAvailabilityStatus =
+  | 'no_units'
+  | 'maintenance'
+  | 'sold_out'
+  | 'available_all'
+  | 'available_partial';
+
+export interface CategoryAvailabilitySummary {
+  totalUnits: number;
+  maintenanceCount: number;
+  reservedCount: number;
+  availableUnits: RoomUnit[];
+  availableCount: number;
+  statusType: CategoryAvailabilityStatus;
+  badgeLabel: string;
+}
+
+export function getCategoryAvailabilitySummary(params: {
+  categoryName: string;
+  categoryId?: string;
+  rooms: RoomUnit[];
+  bookings: Booking[];
+  checkInISO: string;
+  checkOutISO: string;
+  nights: number;
+  excludeBookingId?: string;
+  currentBookingRoomId?: string;
+}): CategoryAvailabilitySummary {
+  const {
+    categoryName,
+    categoryId,
+    rooms,
+    bookings,
+    checkInISO,
+    checkOutISO,
+    nights,
+    excludeBookingId,
+    currentBookingRoomId,
+  } = params;
+
+  const catRooms = rooms.filter((r) =>
+    doesRoomBelongToCategory(r, categoryName, categoryId)
+  );
+  const totalUnits = catRooms.length;
+  const maintenanceCount = catRooms.filter((r) => r.status === 'Maintenance').length;
+
+  const availableUnits =
+    nights > 0
+      ? catRooms.filter((r) =>
+          isRoomAvailableForRange(
+            r,
+            bookings,
+            checkInISO,
+            checkOutISO,
+            excludeBookingId,
+            currentBookingRoomId
+          )
+        )
+      : [];
+
+  const availableCount = availableUnits.length;
+  const reservedCount = Math.max(0, totalUnits - maintenanceCount - availableCount);
+
+  if (totalUnits === 0) {
+    return {
+      totalUnits: 0,
+      maintenanceCount: 0,
+      reservedCount: 0,
+      availableUnits: [],
+      availableCount: 0,
+      statusType: 'no_units',
+      badgeLabel: 'No Units Added',
+    };
+  }
+
+  if (maintenanceCount === totalUnits) {
+    return {
+      totalUnits,
+      maintenanceCount,
+      reservedCount: 0,
+      availableUnits: [],
+      availableCount: 0,
+      statusType: 'maintenance',
+      badgeLabel: 'Under Maintenance',
+    };
+  }
+
+  if (availableCount === 0) {
+    return {
+      totalUnits,
+      maintenanceCount,
+      reservedCount,
+      availableUnits: [],
+      availableCount: 0,
+      statusType: 'sold_out',
+      badgeLabel: 'Sold Out',
+    };
+  }
+
+  if (availableCount === totalUnits) {
+    return {
+      totalUnits,
+      maintenanceCount,
+      reservedCount: 0,
+      availableUnits,
+      availableCount,
+      statusType: 'available_all',
+      badgeLabel: 'Available',
+    };
+  }
+
+  return {
+    totalUnits,
+    maintenanceCount,
+    reservedCount,
+    availableUnits,
+    availableCount,
+    statusType: 'available_partial',
+    badgeLabel: `${availableCount} Available`,
+  };
 }
 
 /**

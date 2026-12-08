@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BedDouble, Sparkles, UserCheck, Wrench } from 'lucide-react';
+import { BedDouble, Edit3, Plus, Sparkles, UserCheck, Wrench } from 'lucide-react';
 import { Booking, HousekeepingTask, MaintenanceTicket, RoomUnit } from '../../types';
 import { formatINR, getTodayISO } from '../../utils/bookingUtils';
 import {
@@ -17,9 +17,12 @@ interface RoomInventorySectionProps {
   maintenanceTickets: MaintenanceTicket[];
   searchQuery: string;
   onClearSearch: () => void;
+  canManageRooms: boolean;
   canUpdateRoomStatus: boolean;
   updatingRoomId: string | null;
   onRoomStatusChange: (room: RoomUnit, nextStatus: RoomUnit['status']) => void;
+  onAddRoomUnitClick: () => void;
+  onEditRoomUnit: (room: RoomUnit) => void;
   onOpenMaintenanceModule: () => void;
 }
 
@@ -80,9 +83,12 @@ export default function RoomInventorySection({
   maintenanceTickets,
   searchQuery,
   onClearSearch,
+  canManageRooms,
   canUpdateRoomStatus,
   updatingRoomId,
   onRoomStatusChange,
+  onAddRoomUnitClick,
+  onEditRoomUnit,
   onOpenMaintenanceModule,
 }: RoomInventorySectionProps) {
   const todayISO = getTodayISO();
@@ -123,18 +129,30 @@ export default function RoomInventorySection({
           </p>
           <p className="text-xs text-[#66726D] mt-1">
             {rooms.length === 0
-              ? 'Cottage units from your property inventory will appear here once added.'
+              ? 'Add physical cottage or room units under your categories to enable live reservations.'
               : 'Try searching by unit number, cottage name, wing, or availability status.'}
           </p>
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={onClearSearch}
-              className="mt-4 px-3.5 py-1.5 text-xs font-semibold text-[#004B38] bg-[#F2F6F4] hover:bg-[#E4ECE7] border border-[#D4DFD9] rounded-lg transition-colors cursor-pointer"
-            >
-              Clear search
-            </button>
-          )}
+          <div className="mt-4 flex items-center justify-center gap-2">
+            {rooms.length === 0 && canManageRooms && (
+              <button
+                type="button"
+                onClick={onAddRoomUnitClick}
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#004B38] hover:bg-[#003A2B] rounded-xl inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Room / Cottage Unit</span>
+              </button>
+            )}
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={onClearSearch}
+                className="px-3.5 py-1.5 text-xs font-semibold text-[#004B38] bg-[#F2F6F4] hover:bg-[#E4ECE7] border border-[#D4DFD9] rounded-lg transition-colors cursor-pointer"
+              >
+                Clear search
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
@@ -248,23 +266,37 @@ export default function RoomInventorySection({
                   </div>
                 </div>
 
-                {/* Card Footer: Canonical Unit Availability Control */}
-                <div className="px-4 py-2.5 bg-[#FAFBF9] border-t border-[#ECEFED] flex items-center justify-between gap-3">
-                  <span className="text-[11px] font-medium text-[#66726D]">Unit Availability</span>
-                  <select
-                    aria-label={`Availability status for ${room.roomName}`}
-                    disabled={isUpdating || !canUpdateRoomStatus}
-                    value={room.status}
-                    onChange={(e) =>
-                      onRoomStatusChange(room, e.target.value as RoomUnit['status'])
-                    }
-                    className="bg-white border border-[#DCE2DE] rounded-lg px-2.5 py-1 text-xs font-semibold text-[#17221F] focus:outline-none focus:border-[#004B38] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                  >
-                    <option value="Available">Available</option>
-                    <option value="Occupied">Occupied</option>
-                    <option value="Deep Clean">Deep Clean</option>
-                    <option value="Maintenance">Maintenance</option>
-                  </select>
+                {/* Card Footer: Canonical Unit Availability Control + Edit */}
+                <div className="px-4 py-2.5 bg-[#FAFBF9] border-t border-[#ECEFED] flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-medium text-[#66726D]">Status</span>
+                    <select
+                      aria-label={`Availability status for ${room.roomName}`}
+                      disabled={isUpdating || !canUpdateRoomStatus}
+                      value={room.status}
+                      onChange={(e) =>
+                        onRoomStatusChange(room, e.target.value as RoomUnit['status'])
+                      }
+                      className="bg-white border border-[#DCE2DE] rounded-lg px-2.5 py-1 text-xs font-semibold text-[#17221F] focus:outline-none focus:border-[#004B38] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      <option value="Available">Available</option>
+                      <option value="Occupied">Occupied</option>
+                      <option value="Deep Clean">Deep Clean</option>
+                      <option value="Maintenance">Maintenance</option>
+                    </select>
+                  </div>
+
+                  {canManageRooms && (
+                    <button
+                      type="button"
+                      onClick={() => onEditRoomUnit(room)}
+                      aria-label={`Edit ${room.roomName}`}
+                      className="px-2.5 py-1 rounded-lg border border-[#DCE2DE] bg-white hover:bg-[#F2F6F4] text-[#004B38] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                    >
+                      <Edit3 className="w-3 h-3" />
+                      <span>Edit</span>
+                    </button>
+                  )}
                 </div>
               </article>
             );

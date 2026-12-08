@@ -34,16 +34,18 @@ export default function BookingKPIStats({
   const checkedOutDepartures = departuresToday.filter((b) => b.bookingStatus === 'Checked-out').length;
   const pendingDepartures = Math.max(0, departuresToday.length - checkedOutDepartures);
 
-  // 3. Occupancy Rate today (occupied rooms / total active operational rooms)
-  const totalRoomsCount = Math.max(1, rooms.length);
+  // 3. Occupancy Rate today (occupied rooms / actual configured physical rooms)
+  const totalRoomsCount = rooms.length;
   const occupiedTodaySet = new Set<string>();
   for (const b of activeBookings) {
     if (isBookingOccupyingDate(b, todayISO)) {
       occupiedTodaySet.add(b.roomId || b.roomNumber);
     }
   }
-  const occupiedCount = Math.min(totalRoomsCount, occupiedTodaySet.size);
-  const occupancyRate = Math.round((occupiedCount / totalRoomsCount) * 100);
+  const occupiedCount =
+    totalRoomsCount > 0 ? Math.min(totalRoomsCount, occupiedTodaySet.size) : 0;
+  const occupancyRate =
+    totalRoomsCount > 0 ? Math.round((occupiedCount / totalRoomsCount) * 100) : 0;
 
   // 4. Pending Bookings
   const pendingBookings = activeBookings.filter((b) => b.bookingStatus === 'Pending');
@@ -124,12 +126,20 @@ export default function BookingKPIStats({
               <p className="text-[11px] font-semibold text-[#777F7B]">Occupancy Rate</p>
               <span
                 className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                  occupancyRate >= 75
-                    ? 'bg-amber-50 text-amber-800 border border-amber-200/70'
-                    : 'bg-[#B7F2DC]/50 text-[#004B38]'
+                  totalRoomsCount === 0
+                    ? 'bg-slate-100 text-slate-600'
+                    : occupancyRate >= 75
+                      ? 'bg-amber-50 text-amber-800 border border-amber-200/70'
+                      : 'bg-[#B7F2DC]/50 text-[#004B38]'
                 }`}
               >
-                {occupancyRate >= 75 ? 'High Demand' : occupancyRate >= 40 ? 'Steady' : 'Open'}
+                {totalRoomsCount === 0
+                  ? 'No Units'
+                  : occupancyRate >= 75
+                    ? 'High Demand'
+                    : occupancyRate >= 40
+                      ? 'Steady'
+                      : 'Open'}
               </span>
             </div>
             <div className="flex items-baseline gap-2 mt-1">

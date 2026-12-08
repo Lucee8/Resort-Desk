@@ -16,6 +16,7 @@ import {
 } from '../types';
 import {
   addDaysISO,
+  doesRoomBelongToCategory,
   getTodayISO,
   resolveBookingDatesISO,
 } from '../utils/bookingUtils';
@@ -173,14 +174,19 @@ export default function BookingsView({
   }, [bookings, rooms]);
 
   const filteredRooms = useMemo(() => {
+    const selectedCat = categories?.find(
+      (c) => c.name.trim().toLowerCase() === categoryFilter.trim().toLowerCase()
+    );
     return rooms.filter((r) => {
-      if (categoryFilter !== 'All' && r.categoryName !== categoryFilter) return false;
+      if (categoryFilter !== 'All' && !doesRoomBelongToCategory(r, categoryFilter, selectedCat?.id)) {
+        return false;
+      }
       if (statusFilter === 'Maint.') {
         return r.status === 'Deep Clean' || r.status === 'Maintenance';
       }
       return true;
     });
-  }, [rooms, categoryFilter, statusFilter]);
+  }, [rooms, categories, categoryFilter, statusFilter]);
 
   const filteredBookings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

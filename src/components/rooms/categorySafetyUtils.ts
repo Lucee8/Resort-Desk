@@ -16,6 +16,7 @@ export function getAssignedRoomsForCategory(
   const catNameLower = category.name.trim().toLowerCase();
   const catId = category.id.trim();
   return rooms.filter((r) => {
+    if (r.categoryId && r.categoryId.trim() === catId) return true;
     const roomCat = (r.categoryName || '').trim();
     return roomCat.toLowerCase() === catNameLower || roomCat === catId;
   });

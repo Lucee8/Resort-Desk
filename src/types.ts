@@ -205,6 +205,7 @@ export interface RoomUnit {
   id: string;
   roomNumber: string;
   roomName: string;
+  categoryId?: string;
   categoryName: string;
   subtitle: string;
   floorOrWing: string;

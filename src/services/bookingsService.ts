@@ -34,6 +34,7 @@ import {
 import {
   diffNights,
   formatShortDate,
+  getTodayISO,
   hasDateOverlap,
   resolveBookingDatesISO,
   ROOM_CATEGORIES_META,
@@ -168,11 +169,22 @@ export async function createReservationAtomic(
 
   await runTransaction(db, async (tx) => {
     const roomSnap = await tx.get(doc(db, 'rooms', room.id));
-    if (roomSnap.exists()) {
-      const roomData = roomSnap.data() as RoomUnit;
-      if (roomData.status === 'Maintenance') {
-        throw new Error(`${room.roomName} is currently under Maintenance and cannot be booked.`);
-      }
+    if (!roomSnap.exists()) {
+      throw new Error(`${room.roomName} no longer exists in room inventory.`);
+    }
+    const roomData = roomSnap.data() as RoomUnit;
+    if (roomData.status === 'Maintenance') {
+      throw new Error(`${room.roomName} is currently under Maintenance and cannot be booked.`);
+    }
+    const todayISO = getTodayISO();
+    if (
+      checkInISO <= todayISO &&
+      checkOutISO > todayISO &&
+      (roomData.status === 'Deep Clean' || roomData.status === 'Occupied')
+    ) {
+      throw new Error(
+        `${room.roomName} is currently marked "${roomData.status}" for today and cannot be booked for immediate stay.`
+      );
     }
 
     for (const refDoc of candidateDocRefs) {
@@ -505,8 +517,22 @@ export async function moveBookingRoomAtomic(
 
   await runTransaction(db, async (tx) => {
     const roomSnap = await tx.get(doc(db, 'rooms', targetRoom.id));
-    if (roomSnap.exists() && (roomSnap.data() as RoomUnit).status === 'Maintenance') {
+    if (!roomSnap.exists()) {
+      throw new Error(`${targetRoom.roomName} no longer exists in room inventory.`);
+    }
+    const targetData = roomSnap.data() as RoomUnit;
+    if (targetData.status === 'Maintenance') {
       throw new Error(`${targetRoom.roomName} is currently blocked under Maintenance.`);
+    }
+    const todayISO = getTodayISO();
+    if (
+      checkInISO <= todayISO &&
+      checkOutISO > todayISO &&
+      (targetData.status === 'Deep Clean' || targetData.status === 'Occupied')
+    ) {
+      throw new Error(
+        `${targetRoom.roomName} is currently marked "${targetData.status}" for today.`
+      );
     }
 
     for (const refDoc of candidateRefs) {

@@ -9,6 +9,7 @@ interface RoomManagementHeaderProps {
   onSearchChange: (value: string) => void;
   canManageRooms: boolean;
   onAddCategoryClick: () => void;
+  onAddRoomUnitClick: () => void;
 }
 
 export default function RoomManagementHeader({
@@ -19,6 +20,7 @@ export default function RoomManagementHeader({
   onSearchChange,
   canManageRooms,
   onAddCategoryClick,
+  onAddRoomUnitClick,
 }: RoomManagementHeaderProps) {
   return (
     <div className="flex flex-col lg:flex-row lg:items-end justify-between pb-5 border-b border-[#E5E9E6] gap-4">
@@ -47,7 +49,7 @@ export default function RoomManagementHeader({
       </div>
 
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
-        <div className="relative flex-1 sm:w-72">
+        <div className="relative flex-1 sm:w-64">
           <span className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-[#7A8681]">
             <Search className="w-4 h-4" />
           </span>
@@ -72,14 +74,25 @@ export default function RoomManagementHeader({
         </div>
 
         {canManageRooms && (
-          <button
-            type="button"
-            onClick={onAddCategoryClick}
-            className="px-4 py-2 bg-[#004B38] hover:bg-[#003A2B] text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Category</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onAddRoomUnitClick}
+              className="px-4 py-2 bg-[#004B38] hover:bg-[#003A2B] text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Room / Cottage Unit</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onAddCategoryClick}
+              className="px-3.5 py-2 bg-white hover:bg-[#F2F6F4] text-[#004B38] border border-[#004B38]/30 font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Category</span>
+            </button>
+          </div>
         )}
       </div>
     </div>

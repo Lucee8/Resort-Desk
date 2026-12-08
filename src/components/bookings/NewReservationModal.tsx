@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   X,
   Calendar,
@@ -24,12 +24,13 @@ import {
   addDaysISO,
   calculateBookingFolio,
   diffNights,
+  doesRoomBelongToCategory,
   formatFullDate,
   formatINR,
   formatShortDate,
+  getCategoryAvailabilitySummary,
   getPropertyBillingGSTSettings,
   getTodayISO,
-  isRoomAvailableForRange,
   MEAL_PLAN_RATES_PER_PERSON,
   SOURCE_CHANNELS,
 } from '../../utils/bookingUtils';
@@ -157,33 +158,30 @@ export default function NewReservationModal({
   // Compute live available rooms per category for [checkInISO, checkOutISO)
   const categoryStats = useMemo(() => {
     return dynamicCategoryNames.map((cat) => {
-      const catRooms = rooms.filter(
-        (r) => r.categoryName.trim().toLowerCase() === cat.trim().toLowerCase()
-      );
-      const availRooms =
-        nights > 0
-          ? catRooms.filter((r) =>
-              isRoomAvailableForRange(
-                r,
-                existingBookings,
-                checkInISO,
-                checkOutISO,
-                editingBooking?.id
-              )
-            )
-          : [];
       const catMeta = categories?.find(
         (c) => c.name.trim().toLowerCase() === cat.trim().toLowerCase()
       );
+      const catRooms = rooms.filter((r) =>
+        doesRoomBelongToCategory(r, cat, catMeta?.id)
+      );
+      const summary = getCategoryAvailabilitySummary({
+        categoryName: cat,
+        categoryId: catMeta?.id,
+        rooms,
+        bookings: existingBookings,
+        checkInISO,
+        checkOutISO,
+        nights,
+        excludeBookingId: editingBooking?.id,
+        currentBookingRoomId: editingBooking?.roomId,
+      });
       const minRate =
         catRooms.length > 0
           ? Math.min(...catRooms.map((r) => r.ratePerNight))
           : catMeta?.basePrice || 0;
       return {
         category: cat,
-        totalUnits: catRooms.length,
-        availableUnits: availRooms,
-        availableCount: availRooms.length,
+        ...summary,
         minRate,
       };
     });
@@ -196,17 +194,42 @@ export default function NewReservationModal({
     checkOutISO,
     nights,
     editingBooking?.id,
+    editingBooking?.roomId,
   ]);
 
-  const availableRoomsInCategory = useMemo(() => {
-    const found = categoryStats.find((c) => c.category === selectedCategory);
-    return found?.availableUnits || [];
-  }, [categoryStats, selectedCategory]);
+  const selectedCategoryStat = useMemo(
+    () =>
+      categoryStats.find(
+        (c) => c.category.trim().toLowerCase() === selectedCategory.trim().toLowerCase()
+      ) || categoryStats[0],
+    [categoryStats, selectedCategory]
+  );
+
+  const availableRoomsInCategory = useMemo(
+    () => selectedCategoryStat?.availableUnits || [],
+    [selectedCategoryStat]
+  );
 
   const activeRoom = useMemo(() => {
     const exact = availableRoomsInCategory.find((r) => r.id === selectedRoomId);
     return exact || availableRoomsInCategory[0] || null;
   }, [availableRoomsInCategory, selectedRoomId]);
+
+  useEffect(() => {
+    if (editingBooking || prefillRoom) return;
+    if (selectedCategoryStat && selectedCategoryStat.availableCount > 0) return;
+    const firstAvailable = categoryStats.find((c) => c.availableCount > 0);
+    if (firstAvailable && firstAvailable.category !== selectedCategory) {
+      setSelectedCategory(firstAvailable.category);
+      setSelectedRoomId(firstAvailable.availableUnits[0]?.id || '');
+    }
+  }, [
+    editingBooking,
+    prefillRoom,
+    selectedCategoryStat,
+    categoryStats,
+    selectedCategory,
+  ]);
 
   const matchingGuests = useMemo(() => {
     const q = guestLookup.trim().toLowerCase();
@@ -586,37 +609,42 @@ export default function NewReservationModal({
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {categoryStats.map((stat) => {
-                  const soldOut = stat.availableCount === 0;
-                  const active = selectedCategory === stat.category;
+                  const unavailable = stat.availableCount === 0;
+                  const active =
+                    selectedCategory.trim().toLowerCase() === stat.category.trim().toLowerCase();
+                  const badgeClasses =
+                    stat.statusType === 'no_units'
+                      ? 'bg-slate-100 text-slate-600'
+                      : stat.statusType === 'maintenance'
+                        ? 'bg-amber-100 text-amber-800'
+                        : stat.statusType === 'sold_out'
+                          ? 'bg-rose-100 text-rose-700'
+                          : 'bg-[#004B38] text-white';
                   return (
                     <button
                       key={stat.category}
                       type="button"
-                      disabled={soldOut}
+                      disabled={unavailable}
                       onClick={() => {
                         setSelectedCategory(stat.category);
                         setSelectedRoomId(stat.availableUnits[0]?.id || '');
                       }}
-                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                        soldOut
-                          ? 'bg-slate-50 border-[#E9ECE9] opacity-55 cursor-not-allowed'
+                      className={`p-3 rounded-xl border text-left transition-all ${
+                        unavailable
+                          ? 'bg-slate-50 border-[#E9ECE9] opacity-65 cursor-not-allowed'
                           : active
-                            ? 'bg-[#B7F2DC]/30 border-[#004B38] shadow-2xs'
-                            : 'bg-white border-[#E9ECE9] hover:border-[#004B38]/40'
+                            ? 'bg-[#B7F2DC]/30 border-[#004B38] shadow-2xs cursor-pointer'
+                            : 'bg-white border-[#E9ECE9] hover:border-[#004B38]/40 cursor-pointer'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-1">
+                      <div className="flex items-center justify-between gap-1.5">
                         <span className="text-xs font-extrabold text-[#17221F] truncate">
                           {stat.category}
                         </span>
                         <span
-                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md tabular-nums ${
-                            soldOut
-                              ? 'bg-rose-100 text-rose-700'
-                              : 'bg-[#004B38] text-white'
-                          }`}
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md tabular-nums shrink-0 ${badgeClasses}`}
                         >
-                          {soldOut ? 'Sold Out' : `${stat.availableCount} Avail`}
+                          {stat.badgeLabel}
                         </span>
                       </div>
                       <p className="text-[11px] font-bold text-[#004B38] mt-1 tabular-nums">
@@ -636,8 +664,13 @@ export default function NewReservationModal({
               </label>
               {availableRoomsInCategory.length === 0 ? (
                 <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
-                  All units in {selectedCategory} are booked or under maintenance for these dates.
-                  Please choose another category.
+                  {nights <= 0
+                    ? 'Please select a valid check-out date after check-in.'
+                    : selectedCategoryStat?.statusType === 'no_units'
+                      ? `No physical units have been added under ${selectedCategoryStat.category}. Add room/cottage units in Room Management to accept reservations.`
+                      : selectedCategoryStat?.statusType === 'maintenance'
+                        ? `All units in ${selectedCategoryStat.category} are currently under maintenance. Please choose another category.`
+                        : `All units in ${selectedCategoryStat?.category || selectedCategory} are reserved for these dates. Please choose another category.`}
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-2">

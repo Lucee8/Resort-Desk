@@ -43,7 +43,7 @@ export default function ReservationMonthView({
   });
 
   const weekdays = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-  const totalRoomsCount = Math.max(1, rooms.length);
+  const totalRoomsCount = rooms.length;
 
   return (
     <div className="bg-white rounded-2xl border border-[#E9ECE9] p-5 shadow-2xs">
@@ -73,10 +73,10 @@ export default function ReservationMonthView({
           const dayBookings = bookings.filter(
             (b) => b.bookingStatus !== 'Cancelled' && isBookingOccupyingDate(b, cell.iso)
           );
-          const occPct = Math.min(
-            100,
-            Math.round((dayBookings.length / totalRoomsCount) * 100)
-          );
+          const occPct =
+            totalRoomsCount > 0
+              ? Math.min(100, Math.round((dayBookings.length / totalRoomsCount) * 100))
+              : 0;
           const isToday = cell.iso === todayISO;
 
           return (

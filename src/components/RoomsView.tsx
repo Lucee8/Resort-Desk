@@ -27,6 +27,7 @@ import RoomInventorySection from './rooms/RoomInventorySection';
 import RoomCategoriesSection from './rooms/RoomCategoriesSection';
 import EditCategoryModal from './rooms/EditCategoryModal';
 import DeleteCategoryModal from './rooms/DeleteCategoryModal';
+import RoomUnitModal from './rooms/RoomUnitModal';
 
 interface RoomsViewProps {
   categories: RoomCategory[];
@@ -39,6 +40,8 @@ interface RoomsViewProps {
   onUpdateCategory: (category: RoomCategory) => Promise<void> | void;
   onAddCategory: (category: RoomCategory) => Promise<void> | void;
   onDeleteCategory?: (categoryId: string) => Promise<void> | void;
+  onSaveRoomUnit: (unit: RoomUnit) => Promise<void>;
+  onDeleteRoomUnit?: (unitId: string) => Promise<void>;
   onUpdateAmenity: (amenity: PropertyAmenity) => Promise<void> | void;
   onAddAmenity: (amenity: PropertyAmenity) => Promise<void> | void;
   onUpdateRoomStatus: (
@@ -62,6 +65,8 @@ export default function RoomsView({
   onUpdateCategory,
   onAddCategory,
   onDeleteCategory,
+  onSaveRoomUnit,
+  onDeleteRoomUnit,
   onUpdateAmenity,
   onAddAmenity,
   onUpdateRoomStatus,
@@ -77,6 +82,8 @@ export default function RoomsView({
   const [searchQuery, setSearchQuery] = useState('');
   const [editingCategory, setEditingCategory] = useState<RoomCategory | null>(null);
   const [deletingCategory, setDeletingCategory] = useState<RoomCategory | null>(null);
+  const [isRoomUnitModalOpen, setIsRoomUnitModalOpen] = useState(false);
+  const [editingRoomUnit, setEditingRoomUnit] = useState<RoomUnit | null>(null);
   const [isUpdateRatesOpen, setIsUpdateRatesOpen] = useState(false);
   const [isNewCategoryOpen, setIsNewCategoryOpen] = useState(false);
   const [isNewAmenityOpen, setIsNewAmenityOpen] = useState(false);
@@ -88,10 +95,9 @@ export default function RoomsView({
   // New Category input states
   const [newCatName, setNewCatName] = useState('');
   const [newCatDesc, setNewCatDesc] = useState('');
-  const [newCatActive, setNewCatActive] = useState(1);
-  const [newCatBase, setNewCatBase] = useState(7200);
-  const [newCatWeekend, setNewCatWeekend] = useState(8200);
-  const [newCatPeak, setNewCatPeak] = useState(9800);
+  const [newCatBase, setNewCatBase] = useState(5000);
+  const [newCatWeekend, setNewCatWeekend] = useState(6000);
+  const [newCatPeak, setNewCatPeak] = useState(8000);
 
   // New Amenity input states
   const [newAmenityName, setNewAmenityName] = useState('');
@@ -203,11 +209,11 @@ export default function RoomsView({
       id: `cat-${Date.now()}`,
       name: newCatName.trim(),
       description: newCatDesc.trim() || 'Coastal Tarkarli cottage segment.',
-      activeCount: Number(newCatActive) || 1,
+      activeCount: 0,
       amenities: ['Wi-Fi 6', 'Sea Breeze Veranda'],
-      basePrice: Number(newCatBase) || 7200,
-      weekendPrice: Number(newCatWeekend) || 8200,
-      peakPrice: Number(newCatPeak) || 9800,
+      basePrice: Number(newCatBase) || 5000,
+      weekendPrice: Number(newCatWeekend) || 6000,
+      peakPrice: Number(newCatPeak) || 8000,
       iconType: 'cottage',
     };
     try {
@@ -267,6 +273,15 @@ export default function RoomsView({
           onSearchChange={setSearchQuery}
           canManageRooms={canManageRooms}
           onAddCategoryClick={() => setIsNewCategoryOpen(true)}
+          onAddRoomUnitClick={() => {
+            if (categories.length === 0) {
+              triggerToast('Create a room category first before adding room units.');
+              setIsNewCategoryOpen(true);
+              return;
+            }
+            setEditingRoomUnit(null);
+            setIsRoomUnitModalOpen(true);
+          }}
         />
 
         {/* Stage 1 KPI Strip */}
@@ -286,11 +301,25 @@ export default function RoomsView({
           maintenanceTickets={maintenanceTickets}
           searchQuery={searchQuery}
           onClearSearch={() => setSearchQuery('')}
+          canManageRooms={canManageRooms}
           canUpdateRoomStatus={canUpdateRoomStatus}
           updatingRoomId={updatingRoomId}
           onRoomStatusChange={(room, nextStatus) =>
             void handleRoomStatusChange(room, nextStatus)
           }
+          onAddRoomUnitClick={() => {
+            if (categories.length === 0) {
+              triggerToast('Create a room category first before adding room units.');
+              setIsNewCategoryOpen(true);
+              return;
+            }
+            setEditingRoomUnit(null);
+            setIsRoomUnitModalOpen(true);
+          }}
+          onEditRoomUnit={(room) => {
+            setEditingRoomUnit(room);
+            setIsRoomUnitModalOpen(true);
+          }}
           onOpenMaintenanceModule={onOpenMaintenanceModule}
         />
 
@@ -582,6 +611,23 @@ export default function RoomsView({
         />
       )}
 
+      {/* ADD / EDIT PHYSICAL ROOM UNIT MODAL */}
+      {isRoomUnitModalOpen && (
+        <RoomUnitModal
+          unit={editingRoomUnit}
+          categories={categories}
+          existingRooms={rooms}
+          bookings={bookings}
+          canDeleteUnit={canManageRooms}
+          onClose={() => {
+            setIsRoomUnitModalOpen(false);
+            setEditingRoomUnit(null);
+          }}
+          onSave={onSaveRoomUnit}
+          onDelete={onDeleteRoomUnit}
+        />
+      )}
+
       {/* SAFE DELETE CATEGORY CONFIRMATION DIALOG */}
       {deletingCategory && (
         <DeleteCategoryModal
@@ -717,28 +763,44 @@ export default function RoomsView({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                    Active Units
+                    Weekday (₹)
                   </label>
                   <input
                     type="number"
                     min="1"
-                    value={newCatActive}
-                    onChange={(e) => setNewCatActive(Number(e.target.value))}
+                    value={newCatBase}
+                    onChange={(e) => setNewCatBase(Number(e.target.value))}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800"
+                    required
                   />
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                    Weekday Rate (₹)
+                    Weekend (₹)
                   </label>
                   <input
                     type="number"
-                    value={newCatBase}
-                    onChange={(e) => setNewCatBase(Number(e.target.value))}
+                    min="1"
+                    value={newCatWeekend}
+                    onChange={(e) => setNewCatWeekend(Number(e.target.value))}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                    Peak (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={newCatPeak}
+                    onChange={(e) => setNewCatPeak(Number(e.target.value))}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800"
+                    required
                   />
                 </div>
               </div>

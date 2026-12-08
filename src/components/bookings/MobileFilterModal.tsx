@@ -18,9 +18,10 @@ import {
 import {
   addDaysISO,
   diffNights,
+  doesRoomBelongToCategory,
   formatFullDate,
+  getCategoryAvailabilitySummary,
   getTodayISO,
-  isRoomAvailableForRange,
   resolveBookingDatesISO,
   SOURCE_CHANNELS,
 } from '../../utils/bookingUtils';
@@ -399,18 +400,24 @@ export default function MobileFilterModal({
           </div>
 
           {categoryNames.map((cat) => {
-            const catRooms = rooms.filter(
-              (r) => r.categoryName.trim().toLowerCase() === cat.trim().toLowerCase()
+            const catMeta = categories?.find(
+              (c) => c.name.trim().toLowerCase() === cat.trim().toLowerCase()
+            );
+            const catRooms = rooms.filter((r) =>
+              doesRoomBelongToCategory(r, cat, catMeta?.id)
             );
             const unitNames = catRooms.map((r) => r.roomName.replace('Cottage ', '')).join(', ');
-            const avail = catRooms.filter((r) =>
-              isRoomAvailableForRange(
-                r,
-                bookings,
-                draft.checkInISO || todayISO,
-                draft.checkOutISO || addDaysISO(todayISO, 1)
-              )
-            ).length;
+            const rangeStart = draft.checkInISO || todayISO;
+            const rangeEnd = draft.checkOutISO || addDaysISO(todayISO, 1);
+            const summary = getCategoryAvailabilitySummary({
+              categoryName: cat,
+              categoryId: catMeta?.id,
+              rooms,
+              bookings,
+              checkInISO: rangeStart,
+              checkOutISO: rangeEnd,
+              nights: Math.max(1, diffNights(rangeStart, rangeEnd)),
+            });
             const checked = draft.categories.includes(cat);
             const thumb = catRooms[0]?.thumbnailUrl;
 
@@ -440,7 +447,9 @@ export default function MobileFilterModal({
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold text-[#17221F] truncate">{cat}</p>
                     <p className="text-[11px] text-[#004B38] font-semibold truncate tabular-nums">
-                      Units {unitNames || '—'} · {avail} Available
+                      {summary.totalUnits === 0
+                        ? 'No Units Added'
+                        : `Units ${unitNames} · ${summary.badgeLabel}`}
                     </p>
                   </div>
                 </div>

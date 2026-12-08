@@ -75,6 +75,7 @@ import {
 import {
   addDaysISO,
   diffNights,
+  doesRoomBelongToCategory,
   formatFullDate,
   formatShortDate,
   getTodayISO,
@@ -391,21 +392,17 @@ export default function App() {
 
   const todayISO = getTodayISO();
 
-  // Room categories synchronized with live RoomUnits count when available
+  // Room categories synchronized strictly with actual RoomUnit records
   const syncedCategories = useMemo(() => {
-    if (rooms.length === 0) return categories;
     return categories.map((cat) => {
-      const matchedCount = rooms.filter(
-        (r) => r.categoryName.trim().toLowerCase() === cat.name.trim().toLowerCase()
+      const matchedCount = rooms.filter((r) =>
+        doesRoomBelongToCategory(r, cat.name, cat.id)
       ).length;
       return { ...cat, activeCount: matchedCount };
     });
   }, [categories, rooms]);
 
-  const totalRooms = useMemo(() => {
-    if (rooms.length > 0) return rooms.length;
-    return categories.reduce((sum, cat) => sum + cat.activeCount, 0);
-  }, [rooms, categories]);
+  const totalRooms = useMemo(() => rooms.length, [rooms]);
 
   // Today's occupancy derived strictly from active non-cancelled, non-checked-out bookings overlapping today
   const occupiedRoomsCount = useMemo(() => {
@@ -1252,7 +1249,25 @@ export default function App() {
                     throw new Error(msg);
                   }
                   ensureFirestoreWritable();
+                  const previousCategory = categories.find((c) => c.id === updated.id);
                   await upsertCollectionDoc('roomCategories', updated);
+                  if (
+                    previousCategory &&
+                    previousCategory.name.trim() !== updated.name.trim()
+                  ) {
+                    const linkedRooms = rooms.filter((r) =>
+                      doesRoomBelongToCategory(r, previousCategory.name, updated.id)
+                    );
+                    await Promise.all(
+                      linkedRooms.map((r) =>
+                        upsertCollectionDoc('rooms', {
+                          ...r,
+                          categoryId: updated.id,
+                          categoryName: updated.name,
+                        })
+                      )
+                    );
+                  }
                   triggerToast(`Category "${updated.name}" updated in Firestore.`);
                 }}
                 onAddCategory={async (newC) => {
@@ -1285,6 +1300,34 @@ export default function App() {
                   }
                   await deleteCollectionDoc('roomCategories', categoryId);
                   triggerToast(`Deleted category "${target.name}" from Firestore.`);
+                }}
+                onSaveRoomUnit={async (unit) => {
+                  if (!hasPermission('manage_rooms')) {
+                    const msg = 'Your role does not allow adding or editing room units.';
+                    triggerToast(msg);
+                    throw new Error(msg);
+                  }
+                  ensureFirestoreWritable();
+                  const isUpdate = rooms.some((r) => r.id === unit.id);
+                  await upsertCollectionDoc('rooms', unit);
+                  triggerToast(
+                    isUpdate
+                      ? `Updated room unit "${unit.roomName}" in Firestore.`
+                      : `Created room unit "${unit.roomName}" under ${unit.categoryName}.`
+                  );
+                }}
+                onDeleteRoomUnit={async (unitId) => {
+                  if (!hasPermission('manage_rooms')) {
+                    const msg = 'Your role does not allow deleting room units.';
+                    triggerToast(msg);
+                    throw new Error(msg);
+                  }
+                  ensureFirestoreWritable();
+                  const target = rooms.find((r) => r.id === unitId);
+                  await deleteCollectionDoc('rooms', unitId);
+                  triggerToast(
+                    `Deleted room unit "${target?.roomName || unitId}" from Firestore.`
+                  );
                 }}
                 onUpdateAmenity={async (updated) => {
                   if (!hasPermission('manage_rooms')) {
