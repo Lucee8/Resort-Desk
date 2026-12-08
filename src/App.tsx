@@ -20,6 +20,7 @@ import PendingPaymentsCard from './components/PendingPaymentsCard';
 import PulseCard from './components/PulseCard';
 import AIDeskCard from './components/AIDeskCard';
 import BookingsView from './components/BookingsView';
+import BookingCalendarView from './components/bookings/BookingCalendarView';
 import RoomsView from './components/RoomsView';
 import GuestsCRMView from './components/GuestsCRMView';
 import HousekeepingView from './components/HousekeepingView';
@@ -252,17 +253,19 @@ export default function App() {
     const canReadBookings =
       canAccessModule('dashboard') ||
       canAccessModule('bookings') ||
+      canAccessModule('booking-calendar') ||
       canAccessModule('billing') ||
       canAccessModule('reports') ||
       canAccessModule('guests');
     const canReadRooms =
       canReadBookings || canAccessModule('rooms') || canAccessModule('housekeeping') || canAccessModule('maintenance');
     const canReadGuests =
-      canAccessModule('dashboard') || canAccessModule('bookings') || canAccessModule('guests');
+      canAccessModule('dashboard') || canAccessModule('bookings') || canAccessModule('booking-calendar') || canAccessModule('guests');
     const canReadHousekeeping =
       canAccessModule('dashboard') || canAccessModule('housekeeping') || canAccessModule('reports');
     const canReadMaintenance =
       canAccessModule('dashboard') ||
+      canAccessModule('booking-calendar') ||
       canAccessModule('maintenance') ||
       canAccessModule('rooms') ||
       canAccessModule('housekeeping') ||
@@ -1463,6 +1466,20 @@ export default function App() {
                 initialStatusFilter={bookingsNavFilter.status}
                 initialSearchQuery={bookingsNavFilter.search}
                 navigationKey={navFilterKey}
+              />
+            </RoleGuard>
+          ) : activeTab === 'booking-calendar' ? (
+            <RoleGuard moduleId="booking-calendar">
+              <BookingCalendarView
+                bookings={bookings}
+                rooms={rooms}
+                categories={syncedCategories}
+                guests={guestsCRM}
+                maintenanceTickets={maintenanceTickets}
+                loading={dataLoading}
+                errorMsg={firestoreError}
+                onNavigateTab={(tab) => navigateToModule(tab)}
+                triggerToast={triggerToast}
               />
             </RoleGuard>
           ) : activeTab === 'housekeeping' ? (

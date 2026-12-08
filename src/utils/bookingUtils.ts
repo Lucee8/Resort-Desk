@@ -147,6 +147,10 @@ export function isBookingOccupyingDate(booking: Booking, dateISO: string): boole
   return checkInISO <= dateISO && dateISO < checkOutISO;
 }
 
+export function isQuickHoldBooking(booking: Booking): boolean {
+  return Boolean(booking.isQuickHold || booking.detailsPending);
+}
+
 export function isRoomMatch(booking: Booking, room: RoomUnit): boolean {
   if (booking.roomId && booking.roomId === room.id) return true;
   const bRoom = booking.roomNumber.toLowerCase().trim();

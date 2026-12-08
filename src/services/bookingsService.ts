@@ -33,6 +33,7 @@ import {
 } from './firestoreBase';
 import {
   diffNights,
+  formatFullDate,
   formatShortDate,
   getTodayISO,
   hasDateOverlap,
@@ -125,6 +126,154 @@ export function subscribeGuests(
 
 
 
+async function collectRoomBookingCandidateRefs(
+  db: ReturnType<typeof requireDb>,
+  room: RoomUnit
+) {
+  const [byIdSnap, byNameSnap] = await Promise.all([
+    getDocs(query(collection(db, 'bookings'), where('roomId', '==', room.id))),
+    getDocs(query(collection(db, 'bookings'), where('roomNumber', '==', room.roomName))),
+  ]);
+  const map = new Map<string, ReturnType<typeof doc>>();
+  byIdSnap.docs.forEach((d) => map.set(d.id, doc(db, 'bookings', d.id)));
+  byNameSnap.docs.forEach((d) => map.set(d.id, doc(db, 'bookings', d.id)));
+  return Array.from(map.values());
+}
+
+export interface QuickBookingInput {
+  guestOrNote: string;
+  room: RoomUnit;
+  checkInISO: string;
+  checkOutISO: string;
+  createdBy: string;
+}
+
+export async function createQuickBookingAtomic(input: QuickBookingInput): Promise<Booking> {
+  const db = requireDb();
+  const label = input.guestOrNote.trim();
+  if (!label) {
+    throw new Error('Guest name or booking note is required.');
+  }
+  const nights = diffNights(input.checkInISO, input.checkOutISO);
+  if (nights <= 0) {
+    throw new Error('Check-out date must be at least 1 night after check-in date.');
+  }
+
+  const candidateDocRefs = await collectRoomBookingCandidateRefs(db, input.room);
+  const nowISO = new Date().toISOString();
+  const codeDigits = String(Math.floor(1000 + Math.random() * 9000));
+  const actor = input.createdBy.trim() || 'Front Desk';
+  const initials =
+    label
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => w[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2) || 'QH';
+
+  const quickBooking: Booking = stripUndefined({
+    id: `bk-qh-${Date.now()}`,
+    bookingCode: `RD-${codeDigits}`,
+    folioNumber: '',
+    guestName: label.slice(0, 160),
+    guestEmail: '',
+    guestPhone: '',
+    guestCity: '',
+    roomId: input.room.id,
+    roomNumber: input.room.roomName,
+    roomType: input.room.categoryName,
+    roomCategory: input.room.categoryName,
+    startDate: formatShortDate(input.checkInISO),
+    endDate: formatShortDate(input.checkOutISO),
+    checkInDateISO: input.checkInISO,
+    checkOutDateISO: input.checkOutISO,
+    arrivalTime: '02:00 PM',
+    checkoutTime: '11:00 AM',
+    nights,
+    adults: 2,
+    children: 0,
+    mealPlan: 'Room Only',
+    source: 'Direct Walk-in / Phone',
+    amount: 0,
+    advancePaid: 0,
+    balanceDue: 0,
+    bookingStatus: 'Pending',
+    paymentStatus: 'Unpaid',
+    payments: [],
+    avatar: initials,
+    membership: 'Quick Hold',
+    totalSpend: 0,
+    avgDailyRate: input.room.ratePerNight,
+    notes: [label],
+    quickBookingNote: label,
+    conciergeRequest: label,
+    preferences: [input.room.categoryName],
+    isQuickHold: true,
+    detailsPending: true,
+    createdBy: actor,
+    createdAt: nowISO,
+    updatedAt: nowISO,
+    modificationHistory: [
+      {
+        timestamp: nowISO,
+        actor,
+        summary: `Quick Hold created for ${input.room.roomName} (${input.checkInISO} to ${input.checkOutISO})`,
+      },
+    ],
+    stayHistory: [],
+    invoice: {
+      invoiceNumber: '',
+      date: formatFullDate(input.checkInISO),
+      items: [],
+      subtotal: 0,
+      cgst: 0,
+      sgst: 0,
+      total: 0,
+    },
+  });
+
+  await runTransaction(db, async (tx) => {
+    const roomSnap = await tx.get(doc(db, 'rooms', input.room.id));
+    if (!roomSnap.exists()) {
+      throw new Error(`${input.room.roomName} no longer exists in room inventory.`);
+    }
+    const roomData = roomSnap.data() as RoomUnit;
+    if (roomData.status === 'Maintenance') {
+      throw new Error(`${input.room.roomName} is currently under Maintenance and cannot be booked.`);
+    }
+    const todayISO = getTodayISO();
+    if (
+      input.checkInISO <= todayISO &&
+      input.checkOutISO > todayISO &&
+      (roomData.status === 'Deep Clean' || roomData.status === 'Occupied')
+    ) {
+      throw new Error(
+        `${input.room.roomName} is currently marked "${roomData.status}" for today and cannot be held for immediate check-in.`
+      );
+    }
+
+    for (const refDoc of candidateDocRefs) {
+      const snap = await tx.get(refDoc);
+      if (!snap.exists()) continue;
+      const existing = snap.data() as Booking;
+      if (existing.bookingStatus === 'Cancelled' || existing.bookingStatus === 'Checked-out') {
+        continue;
+      }
+      const { checkInISO: bStart, checkOutISO: bEnd } = resolveBookingDatesISO(existing);
+      if (hasDateOverlap(input.checkInISO, input.checkOutISO, bStart, bEnd)) {
+        throw new Error(
+          `Date conflict: ${input.room.roomName} is already reserved for ${existing.guestName} (${bStart} to ${bEnd}).`
+        );
+      }
+    }
+
+    tx.set(doc(db, 'bookings', quickBooking.id), quickBooking);
+  });
+
+  return quickBooking;
+}
+
 export async function createReservationAtomic(
   newBooking: Booking,
   room: RoomUnit
@@ -137,10 +286,7 @@ export async function createReservationAtomic(
   }
 
   // Query active bookings for this room outside transaction to check candidate docs, then verify inside transaction
-  const roomBookingsSnap = await getDocs(
-    query(collection(db, 'bookings'), where('roomId', '==', room.id))
-  );
-  const candidateDocRefs = roomBookingsSnap.docs.map((d) => doc(db, 'bookings', d.id));
+  const candidateDocRefs = await collectRoomBookingCandidateRefs(db, room);
 
   // Look up existing guest by phone/email to avoid duplicates
   const normalizedPhone = newBooking.guestPhone.replace(/\s+/g, '');
@@ -322,7 +468,9 @@ export async function createReservationAtomic(
 
 export async function editReservationAtomic(
   updatedBooking: Booking,
-  room: RoomUnit
+  room: RoomUnit,
+  actorName = 'Front Desk',
+  modificationSummary?: string
 ): Promise<Booking> {
   const db = requireDb();
   const { checkInISO, checkOutISO } = resolveBookingDatesISO(updatedBooking);
@@ -331,32 +479,60 @@ export async function editReservationAtomic(
     throw new Error('Check-out date must be at least 1 night after check-in date.');
   }
 
-  const roomBookingsSnap = await getDocs(
-    query(collection(db, 'bookings'), where('roomId', '==', room.id))
-  );
-  const candidateRefs = roomBookingsSnap.docs.map((d) => doc(db, 'bookings', d.id));
+  const candidateRefs = await collectRoomBookingCandidateRefs(db, room);
 
-  const nextBooking: Booking = stripUndefined({
-    ...updatedBooking,
-    roomId: room.id,
-    roomNumber: room.roomName,
-    roomType: room.categoryName,
-    roomCategory: room.categoryName,
-    nights,
-    updatedAt: new Date().toISOString(),
-  });
+  // Look up existing guest by phone/email when phone/email are present
+  const normalizedPhone = (updatedBooking.guestPhone || '').replace(/\s+/g, '');
+  let existingGuestDoc: { id: string; data: () => GuestCRM } | undefined;
+  if (normalizedPhone.length >= 8 || updatedBooking.guestEmail) {
+    const guestsSnap = await getDocs(collection(db, 'guests'));
+    const found = guestsSnap.docs.find((g) => {
+      const data = g.data() as GuestCRM;
+      const phoneMatch =
+        normalizedPhone.length >= 8 && data.phone?.replace(/\s+/g, '') === normalizedPhone;
+      const emailMatch =
+        Boolean(updatedBooking.guestEmail) &&
+        data.email?.toLowerCase() === updatedBooking.guestEmail.toLowerCase();
+      return phoneMatch || emailMatch;
+    });
+    if (found) {
+      existingGuestDoc = { id: found.id, data: () => found.data() as GuestCRM };
+    }
+  }
+
+  const nowISO = new Date().toISOString();
+  let finalSavedBooking: Booking = updatedBooking;
 
   await runTransaction(db, async (tx) => {
+    const bookingRef = doc(db, 'bookings', updatedBooking.id);
+    const prevBookingSnap = await tx.get(bookingRef);
+    const prevBooking = prevBookingSnap.exists() ? (prevBookingSnap.data() as Booking) : undefined;
+
     const roomSnap = await tx.get(doc(db, 'rooms', room.id));
-    if (roomSnap.exists() && (roomSnap.data() as RoomUnit).status === 'Maintenance') {
+    if (!roomSnap.exists()) {
+      throw new Error(`${room.roomName} no longer exists in room inventory.`);
+    }
+    const roomData = roomSnap.data() as RoomUnit;
+    if (roomData.status === 'Maintenance') {
       throw new Error(`${room.roomName} is currently under Maintenance.`);
+    }
+    const todayISO = getTodayISO();
+    if (
+      prevBooking?.roomId !== room.id &&
+      checkInISO <= todayISO &&
+      checkOutISO > todayISO &&
+      (roomData.status === 'Deep Clean' || roomData.status === 'Occupied')
+    ) {
+      throw new Error(
+        `${room.roomName} is currently marked "${roomData.status}" for today.`
+      );
     }
 
     for (const refDoc of candidateRefs) {
       const snap = await tx.get(refDoc);
       if (!snap.exists()) continue;
       const existing = snap.data() as Booking;
-      if (existing.id === nextBooking.id) continue;
+      if (existing.id === updatedBooking.id) continue;
       if (existing.bookingStatus === 'Cancelled' || existing.bookingStatus === 'Checked-out') {
         continue;
       }
@@ -368,61 +544,162 @@ export async function editReservationAtomic(
       }
     }
 
-    tx.set(doc(db, 'bookings', nextBooking.id), nextBooking, { merge: true });
+    const wasQuickHold = Boolean(prevBooking?.isQuickHold || prevBooking?.detailsPending);
+    const prevHistory = prevBooking?.modificationHistory || updatedBooking.modificationHistory || [];
+    const summaryText =
+      modificationSummary ||
+      (wasQuickHold && !updatedBooking.isQuickHold
+        ? `Quick Hold details completed (${room.roomName}, ${checkInISO} to ${checkOutISO})`
+        : `Reservation updated (${room.roomName}, ${checkInISO} to ${checkOutISO})`);
 
-    const invoiceDocId = nextBooking.invoice.invoiceNumber.replace(/[^\w-]/g, '_');
-    tx.set(
-      doc(db, 'invoices', invoiceDocId),
-      stripUndefined({
-        id: invoiceDocId,
-        invoiceNumber: nextBooking.invoice.invoiceNumber,
-        bookingId: nextBooking.id,
-        guestName: nextBooking.guestName,
-        guestPhone: nextBooking.guestPhone,
-        guestEmail: nextBooking.guestEmail,
-        roomNumber: nextBooking.roomNumber,
-        items: nextBooking.invoice.items.map((it, idx) => ({
-          id: `it-${nextBooking.id}-${idx + 1}`,
-          description: it.description,
-          sacCode: it.sacCode || nextBooking.sacCode || '996311',
-          qty: it.qty,
-          unitPrice: it.price,
-          gstRate: it.gstRate ?? nextBooking.gstRateApplied ?? 12,
-          amount: it.amount,
-          gstAmount: Math.round((it.amount * (it.gstRate ?? nextBooking.gstRateApplied ?? 12)) / 100),
-        })),
-        subtotal: nextBooking.invoice.subtotal,
-        cgstAmount: nextBooking.invoice.cgst,
-        sgstAmount: nextBooking.invoice.sgst,
-        igstAmount: nextBooking.invoice.igst || 0,
-        gstAmount:
-          nextBooking.invoice.cgst + nextBooking.invoice.sgst + (nextBooking.invoice.igst || 0),
-        discount: nextBooking.discount || 0,
-        totalAmount: nextBooking.amount,
-        paidAmount: nextBooking.advancePaid || 0,
-        dueAmount: nextBooking.balanceDue ?? Math.max(0, nextBooking.amount - (nextBooking.advancePaid || 0)),
-        status:
-          nextBooking.paymentStatus === 'Paid'
-            ? 'Paid'
-            : nextBooking.paymentStatus === 'Partial'
-              ? 'Partial'
-              : 'Pending',
-      }),
-      { merge: true }
-    );
+    const resolvedGuestId =
+      existingGuestDoc?.id || updatedBooking.guestId || prevBooking?.guestId || (normalizedPhone.length >= 8 ? `guest-${Date.now()}` : undefined);
+
+    const nextBooking: Booking = stripUndefined({
+      ...(prevBooking || {}),
+      ...updatedBooking,
+      id: updatedBooking.id,
+      bookingCode: prevBooking?.bookingCode || updatedBooking.bookingCode,
+      createdAt: prevBooking?.createdAt || updatedBooking.createdAt || nowISO,
+      createdBy: prevBooking?.createdBy || updatedBooking.createdBy || actorName,
+      guestId: resolvedGuestId,
+      roomId: room.id,
+      roomNumber: room.roomName,
+      roomType: room.categoryName,
+      roomCategory: room.categoryName,
+      nights,
+      updatedAt: nowISO,
+      modificationHistory: [
+        ...prevHistory,
+        {
+          timestamp: nowISO,
+          actor: actorName,
+          summary: summaryText,
+        },
+      ],
+    });
+
+    finalSavedBooking = nextBooking;
+    tx.set(bookingRef, nextBooking, { merge: true });
+
+    // Upsert Guest CRM when real contact info exists
+    if (resolvedGuestId && normalizedPhone.length >= 8) {
+      const visitEntry = {
+        id: `vh-${nextBooking.id}`,
+        roomName: `${room.roomName} (${room.categoryName})`,
+        dateRange: `${nextBooking.startDate} - ${nextBooking.endDate}`,
+        nightsCount: nights,
+        status: (nextBooking.bookingStatus === 'Checked-in'
+          ? 'Active'
+          : nextBooking.bookingStatus === 'Checked-out'
+            ? 'Completed'
+            : 'Upcoming') as 'Upcoming' | 'Active' | 'Completed',
+      };
+      if (existingGuestDoc) {
+        const prevGuest = existingGuestDoc.data();
+        const filteredVisits = (prevGuest.visitHistory || []).filter(
+          (v) => v.id !== visitEntry.id
+        );
+        tx.update(
+          doc(db, 'guests', resolvedGuestId),
+          stripUndefined({
+            name: nextBooking.guestName,
+            phone: nextBooking.guestPhone,
+            email: nextBooking.guestEmail || prevGuest.email,
+            location: nextBooking.guestCity || prevGuest.location,
+            visitHistory: [visitEntry, ...filteredVisits],
+          })
+        );
+      } else {
+        const freshGuest: GuestCRM = {
+          id: resolvedGuestId,
+          name: nextBooking.guestName,
+          phone: nextBooking.guestPhone,
+          email: nextBooking.guestEmail || '',
+          location: nextBooking.guestCity || 'India',
+          avatar: '',
+          isVIP: false,
+          birthday: '',
+          anniversary: nextBooking.occasionTag === 'Anniversary' ? 'Logged' : '',
+          preferences: nextBooking.preferences || [],
+          generalNotes: nextBooking.conciergeRequest || nextBooking.notes[0] || '',
+          visitHistory: [visitEntry],
+          feedback: [],
+          payments: [],
+        };
+        tx.set(doc(db, 'guests', resolvedGuestId), stripUndefined(freshGuest), { merge: true });
+      }
+    }
+
+    if (!nextBooking.isQuickHold && nextBooking.invoice?.invoiceNumber) {
+      const invoiceDocId = nextBooking.invoice.invoiceNumber.replace(/[^\w-]/g, '_');
+      tx.set(
+        doc(db, 'invoices', invoiceDocId),
+        stripUndefined({
+          id: invoiceDocId,
+          invoiceNumber: nextBooking.invoice.invoiceNumber,
+          bookingId: nextBooking.id,
+          guestId: resolvedGuestId,
+          guestName: nextBooking.guestName,
+          guestPhone: nextBooking.guestPhone,
+          guestEmail: nextBooking.guestEmail,
+          roomNumber: nextBooking.roomNumber,
+          issueDate: nextBooking.invoice.date,
+          dueDate: nextBooking.invoice.date,
+          items: nextBooking.invoice.items.map((it, idx) => ({
+            id: `it-${nextBooking.id}-${idx + 1}`,
+            description: it.description,
+            sacCode: it.sacCode || nextBooking.sacCode || '996311',
+            qty: it.qty,
+            unitPrice: it.price,
+            gstRate: it.gstRate ?? nextBooking.gstRateApplied ?? 12,
+            amount: it.amount,
+            gstAmount: Math.round((it.amount * (it.gstRate ?? nextBooking.gstRateApplied ?? 12)) / 100),
+          })),
+          subtotal: nextBooking.invoice.subtotal,
+          cgstAmount: nextBooking.invoice.cgst,
+          sgstAmount: nextBooking.invoice.sgst,
+          igstAmount: nextBooking.invoice.igst || 0,
+          gstAmount:
+            nextBooking.invoice.cgst + nextBooking.invoice.sgst + (nextBooking.invoice.igst || 0),
+          discount: nextBooking.discount || 0,
+          totalAmount: nextBooking.amount,
+          paidAmount: nextBooking.advancePaid || 0,
+          dueAmount: nextBooking.balanceDue ?? Math.max(0, nextBooking.amount - (nextBooking.advancePaid || 0)),
+          status:
+            nextBooking.paymentStatus === 'Paid'
+              ? 'Paid'
+              : nextBooking.paymentStatus === 'Partial'
+                ? 'Partial'
+                : 'Pending',
+        }),
+        { merge: true }
+      );
+    }
   });
 
-  return nextBooking;
+  return finalSavedBooking;
 }
 
 export async function cancelBookingAtomic(booking: Booking): Promise<void> {
   try {
     const db = requireDb();
     const batch = writeBatch(db);
+    const nowISO = new Date().toISOString();
     batch.update(doc(db, 'bookings', booking.id), {
       bookingStatus: 'Cancelled',
+      isQuickHold: false,
+      detailsPending: false,
       balanceDue: 0,
-      updatedAt: new Date().toISOString(),
+      updatedAt: nowISO,
+      modificationHistory: [
+        ...(booking.modificationHistory || []),
+        {
+          timestamp: nowISO,
+          actor: 'Front Desk',
+          summary: 'Booking cancelled and room dates released',
+        },
+      ],
     });
     if (booking.roomId && booking.bookingStatus === 'Checked-in') {
       batch.set(doc(db, 'rooms', booking.roomId), { status: 'Available' }, { merge: true });
@@ -436,6 +713,38 @@ export async function cancelBookingAtomic(booking: Booking): Promise<void> {
           dueAmount: 0,
         });
       }
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `bookings/${booking.id}`);
+  }
+}
+
+export async function releaseQuickHoldAtomic(
+  booking: Booking,
+  actorName = 'Front Desk'
+): Promise<void> {
+  try {
+    const db = requireDb();
+    const nowISO = new Date().toISOString();
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'bookings', booking.id), {
+      bookingStatus: 'Cancelled',
+      isQuickHold: false,
+      detailsPending: false,
+      balanceDue: 0,
+      updatedAt: nowISO,
+      modificationHistory: [
+        ...(booking.modificationHistory || []),
+        {
+          timestamp: nowISO,
+          actor: actorName,
+          summary: `Room ${booking.roomNumber} released from Quick Hold`,
+        },
+      ],
+    });
+    if (booking.roomId && booking.bookingStatus === 'Checked-in') {
+      batch.set(doc(db, 'rooms', booking.roomId), { status: 'Available' }, { merge: true });
     }
     await batch.commit();
   } catch (error) {

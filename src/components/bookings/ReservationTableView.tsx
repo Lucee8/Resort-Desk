@@ -1,7 +1,7 @@
 import React from 'react';
 import { CheckCircle2, MessageSquare, FileText, CreditCard, Eye } from 'lucide-react';
 import { Booking } from '../../types';
-import { formatFullDate, formatINR, resolveBookingDatesISO } from '../../utils/bookingUtils';
+import { formatFullDate, formatINR, isQuickHoldBooking, resolveBookingDatesISO } from '../../utils/bookingUtils';
 
 interface ReservationTableViewProps {
   bookings: Booking[];
@@ -116,13 +116,19 @@ export default function ReservationTableView({
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${statusBadge(
-                          b.bookingStatus
-                        )}`}
-                      >
-                        {b.bookingStatus}
-                      </span>
+                      {isQuickHoldBooking(b) ? (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-dashed border-[#FB923C] bg-[#FFF7ED] text-[#9A3412]">
+                          Quick Hold · Details Pending
+                        </span>
+                      ) : (
+                        <span
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${statusBadge(
+                            b.bookingStatus
+                          )}`}
+                        >
+                          {b.bookingStatus}
+                        </span>
+                      )}
                     </td>
 
                     <td

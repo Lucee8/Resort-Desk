@@ -31,6 +31,7 @@ import {
   getCategoryAvailabilitySummary,
   getPropertyBillingGSTSettings,
   getTodayISO,
+  isQuickHoldBooking,
   MEAL_PLAN_RATES_PER_PERSON,
   SOURCE_CHANNELS,
 } from '../../utils/bookingUtils';
@@ -418,11 +419,16 @@ export default function NewReservationModal({
         discount: folio.discountAmount,
         gstRateApplied: folio.roomGstRate,
         sacCode: folio.roomSacCode,
-        bookingStatus: editingBooking
-          ? editingBooking.bookingStatus
-          : mode === 'tentative'
-            ? 'Pending'
-            : 'Confirmed',
+        bookingStatus:
+          editingBooking && !isQuickHoldBooking(editingBooking)
+            ? editingBooking.bookingStatus
+            : mode === 'tentative'
+              ? 'Pending'
+              : 'Confirmed',
+        isQuickHold: false,
+        detailsPending: false,
+        createdAt: editingBooking?.createdAt,
+        createdBy: editingBooking?.createdBy,
         paymentStatus:
           finalBalance === 0 ? 'Paid' : finalAdvance > 0 ? 'Partial' : 'Unpaid',
         payments: editingBooking
@@ -503,11 +509,15 @@ export default function NewReservationModal({
             <div>
               <h2 className="text-base font-extrabold tracking-tight leading-tight">
                 {editingBooking
-                  ? `Edit Reservation · ${editingBooking.bookingCode || editingBooking.id}`
+                  ? isQuickHoldBooking(editingBooking)
+                    ? `Complete Quick Hold · ${editingBooking.bookingCode || editingBooking.id}`
+                    : `Edit Reservation · ${editingBooking.bookingCode || editingBooking.id}`
                   : 'New Reservation / Walk-In'}
               </h2>
               <p className="text-[11px] text-[#B7F2DC]">
-                Mykonos Cottage, Tarkarli · Live Room &amp; GST Allocation
+                {editingBooking && isQuickHoldBooking(editingBooking)
+                  ? 'Add full guest contact, tariff & GST details · Preserves original booking ID'
+                  : 'Mykonos Cottage, Tarkarli · Live Room & GST Allocation'}
               </p>
             </div>
           </div>
@@ -1121,14 +1131,18 @@ export default function NewReservationModal({
           </button>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            {!editingBooking && (
+            {(!editingBooking || isQuickHoldBooking(editingBooking)) && (
               <button
                 type="button"
                 disabled={submitting || !activeRoom}
                 onClick={() => handleCreateReservation('tentative')}
                 className="px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold cursor-pointer disabled:opacity-50"
               >
-                {submitting ? 'Saving...' : 'Save as Tentative Hold (24h)'}
+                {submitting
+                  ? 'Saving...'
+                  : editingBooking
+                    ? 'Save Details (Keep Pending)'
+                    : 'Save as Tentative Hold (24h)'}
               </button>
             )}
 
@@ -1144,7 +1158,9 @@ export default function NewReservationModal({
                 {submitting
                   ? 'Saving...'
                   : editingBooking
-                    ? 'Save Reservation Changes'
+                    ? isQuickHoldBooking(editingBooking)
+                      ? 'Complete & Confirm Reservation'
+                      : 'Save Reservation Changes'
                     : 'Confirm & Send WhatsApp Voucher'}
               </span>
             </button>

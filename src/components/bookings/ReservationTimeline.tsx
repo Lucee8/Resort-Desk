@@ -7,6 +7,7 @@ import {
   formatINR,
   getTodayISO,
   isBookingOccupyingDate,
+  isQuickHoldBooking,
   isRoomMatch,
   parseISODate,
   resolveBookingDatesISO,
@@ -52,6 +53,9 @@ export default function ReservationTimeline({
 
   const getStatusCardStyle = (b: Booking, isSelected: boolean) => {
     const ring = isSelected ? 'ring-2 ring-[#004B38] ring-offset-2' : '';
+    if (isQuickHoldBooking(b)) {
+      return `bg-[#FFF7ED] text-[#9A3412] border border-dashed border-[#FB923C] ${ring}`;
+    }
     if (b.bookingStatus === 'Checked-in') {
       return `bg-[#003D2E] text-white border border-[#004B38] ${ring}`;
     }
@@ -269,10 +273,16 @@ export default function ReservationTimeline({
                               </p>
                               <p
                                 className={`text-[9px] font-medium truncate mt-0.5 tabular-nums ${
-                                  b.bookingStatus === 'Pending' ? 'text-amber-900/80' : 'text-white/80'
+                                  isQuickHoldBooking(b)
+                                    ? 'text-[#9A3412]/90'
+                                    : b.bookingStatus === 'Pending'
+                                      ? 'text-amber-900/80'
+                                      : 'text-white/80'
                                 }`}
                               >
-                                {b.nights}N · {b.adults || 2} Adults · {b.paymentStatus}
+                                {isQuickHoldBooking(b)
+                                  ? `${b.nights}N · Quick Hold · Details Pending`
+                                  : `${b.nights}N · ${b.adults || 2} Adults · ${b.paymentStatus}`}
                               </p>
                             </div>
                           </div>
@@ -280,14 +290,16 @@ export default function ReservationTimeline({
                           {widthPx > 140 && (
                             <span
                               className={`text-[9px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                                b.bookingStatus === 'Checked-in'
-                                  ? 'bg-[#B7F2DC] text-[#003D2E]'
-                                  : b.bookingStatus === 'Pending'
-                                    ? 'bg-amber-600 text-white'
-                                    : 'bg-white/20 text-white'
+                                isQuickHoldBooking(b)
+                                  ? 'bg-orange-600 text-white'
+                                  : b.bookingStatus === 'Checked-in'
+                                    ? 'bg-[#B7F2DC] text-[#003D2E]'
+                                    : b.bookingStatus === 'Pending'
+                                      ? 'bg-amber-600 text-white'
+                                      : 'bg-white/20 text-white'
                               }`}
                             >
-                              {b.bookingStatus}
+                              {isQuickHoldBooking(b) ? 'Quick Hold' : b.bookingStatus}
                             </span>
                           )}
                         </button>

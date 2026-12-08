@@ -28,6 +28,7 @@ import {
   editReservationAtomic,
   moveBookingRoomAtomic,
   recordBookingPaymentAtomic,
+  releaseQuickHoldAtomic,
   updateBookingFieldsInFirestore,
 } from '../services/bookingsService';
 import { useAuth } from '../context/AuthContext';
@@ -77,9 +78,14 @@ export default function BookingsView({
   initialSearchQuery,
   navigationKey,
 }: BookingsViewProps) {
-  const { firestoreStatus, hasPermission } = useAuth();
+  const { firestoreStatus, hasPermission, staffProfile, user } = useAuth();
   const canManageBookings = hasPermission('manage_bookings');
   const canCheckInOut = hasPermission('checkin_checkout');
+  const staffActor =
+    staffProfile?.fullName ||
+    user?.displayName ||
+    user?.email?.split('@')[0] ||
+    'Front Desk';
   const todayISO = getTodayISO();
 
   // Desktop View & Filter States
@@ -232,7 +238,7 @@ export default function BookingsView({
   ) => {
     ensureFirestoreWritable('manage_bookings');
     if (editingBooking) {
-      const saved = await editReservationAtomic(booking, room);
+      const saved = await editReservationAtomic(booking, room, staffActor);
       setSelectedBookingId(saved.id);
       triggerToast(`Updated reservation ${saved.bookingCode || saved.id} for ${saved.guestName}`);
       setEditingBooking(null);
@@ -301,6 +307,13 @@ export default function BookingsView({
     } finally {
       setCancelling(false);
     }
+  };
+
+  const handleReleaseRoom = async (booking: Booking) => {
+    ensureFirestoreWritable();
+    await releaseQuickHoldAtomic(booking, staffActor);
+    setSelectedBookingId(null);
+    triggerToast(`Released ${booking.roomNumber} from Quick Hold ${booking.bookingCode || booking.id}.`);
   };
 
   const handleMoveRoom = async (booking: Booking, targetRoom: RoomUnit) => {
@@ -495,6 +508,7 @@ export default function BookingsView({
                     onCheckOut={handleCheckOut}
                     onConfirmPending={handleConfirmPending}
                     onCancelBooking={handleRequestCancel}
+                    onReleaseRoom={handleReleaseRoom}
                     onMoveRoom={handleMoveRoom}
                     onOpenPaymentModal={(b) => setPaymentModalBooking(b)}
                     onOpenInvoiceModal={(b, mode = 'invoice') =>

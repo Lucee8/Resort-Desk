@@ -269,6 +269,15 @@ export interface Booking {
   idDocumentUrl?: string;
   whatsappStatus?: string;
   tentativeExpiresAt?: string;
+  isQuickHold?: boolean;
+  detailsPending?: boolean;
+  quickBookingNote?: string;
+  createdBy?: string;
+  modificationHistory?: Array<{
+    timestamp: string;
+    actor: string;
+    summary: string;
+  }>;
   createdAt?: string;
   updatedAt?: string;
   stayHistory: {
@@ -1590,6 +1599,7 @@ export type StaffAccountRole =
 export type AppModuleId =
   | 'dashboard'
   | 'bookings'
+  | 'booking-calendar'
   | 'whatsapp'
   | 'reviews'
   | 'reports'

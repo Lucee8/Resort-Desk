@@ -13,12 +13,17 @@ import {
   Upload,
   Ban,
   User,
+  Zap,
+  Edit3,
+  Clock,
+  Unlock,
 } from 'lucide-react';
 import { Booking, RoomUnit } from '../../types';
 import {
   formatFullDate,
   formatINR,
   getPropertyBillingGSTSettings,
+  isQuickHoldBooking,
   isRoomAvailableForRange,
   resolveBookingDatesISO,
 } from '../../utils/bookingUtils';
@@ -33,6 +38,7 @@ interface GuestDetailsDrawerProps {
   onCheckOut: (booking: Booking) => Promise<void>;
   onConfirmPending: (booking: Booking) => Promise<void>;
   onCancelBooking: (booking: Booking) => Promise<void>;
+  onReleaseRoom?: (booking: Booking) => Promise<void>;
   onMoveRoom: (booking: Booking, targetRoom: RoomUnit) => Promise<void>;
   onOpenPaymentModal: (booking: Booking) => void;
   onOpenInvoiceModal: (booking: Booking, mode?: 'invoice' | 'voucher') => void;
@@ -52,6 +58,7 @@ export default function GuestDetailsDrawer({
   onCheckOut,
   onConfirmPending,
   onCancelBooking,
+  onReleaseRoom,
   onMoveRoom,
   onOpenPaymentModal,
   onOpenInvoiceModal,
@@ -61,6 +68,7 @@ export default function GuestDetailsDrawer({
   onEditBooking,
   onViewFullGuestCRM,
 }: GuestDetailsDrawerProps) {
+  const isQuickHold = isQuickHoldBooking(booking);
   const [showMoveRoomPicker, setShowMoveRoomPicker] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [editingNote, setEditingNote] = useState(false);
@@ -154,6 +162,33 @@ export default function GuestDetailsDrawer({
           </div>
         )}
 
+        {isQuickHold && booking.bookingStatus !== 'Cancelled' && (
+          <div className="p-3.5 rounded-xl bg-orange-50 border border-dashed border-orange-300 flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-orange-900">
+                <Zap className="w-3.5 h-3.5 text-orange-600" />
+                Quick Hold · Details Pending
+              </span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/80 text-orange-800 border border-orange-200 tabular-nums">
+                {booking.bookingCode || booking.id}
+              </span>
+            </div>
+            <p className="text-[11px] text-orange-800 leading-relaxed">
+              This room is held temporarily without full guest contact, tariff, or GST billing details.
+            </p>
+            {onEditBooking && (
+              <button
+                type="button"
+                onClick={() => onEditBooking(booking)}
+                className="w-full py-2 px-3 rounded-lg bg-[#004B38] hover:bg-[#003D2E] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit Details &amp; Complete Booking</span>
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Guest Header Card */}
         <div>
           <div className="flex items-start justify-between gap-3">
@@ -165,7 +200,7 @@ export default function GuestDetailsDrawer({
                   className="w-12 h-12 rounded-2xl object-cover border border-[#E9ECE9] shrink-0"
                 />
               ) : (
-                <div className="w-12 h-12 rounded-2xl bg-[#004B38] text-white font-extrabold text-sm flex items-center justify-center shrink-0">
+                <div className={`w-12 h-12 rounded-2xl font-extrabold text-sm flex items-center justify-center shrink-0 ${isQuickHold ? 'bg-orange-100 text-orange-900 border border-dashed border-orange-400' : 'bg-[#004B38] text-white'}`}>
                   {booking.avatar}
                 </div>
               )}
@@ -174,10 +209,10 @@ export default function GuestDetailsDrawer({
                   {booking.guestName}
                 </h4>
                 <p className="text-[11px] font-medium text-[#777F7B] tabular-nums">
-                  {booking.guestPhone}
+                  {booking.guestPhone || (isQuickHold ? 'Phone pending' : 'No phone recorded')}
                 </p>
                 <p className="text-[11px] font-medium text-[#777F7B] truncate">
-                  {booking.guestEmail}
+                  {booking.guestEmail || (isQuickHold ? 'Email & GST billing pending' : '')}
                 </p>
               </div>
             </div>
@@ -441,160 +476,244 @@ export default function GuestDetailsDrawer({
             <input type="file" accept="image/*,.pdf" onChange={handleUploadId} className="hidden" />
           </label>
         </div>
+
+        {/* Audit & Modification History */}
+        {(booking.createdAt || booking.createdBy || (booking.modificationHistory && booking.modificationHistory.length > 0)) && (
+          <div className="border-t border-[#E9ECE9] pt-3.5 flex flex-col gap-1.5">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#777F7B] flex items-center gap-1">
+              <Clock className="w-3 h-3 text-[#004B38]" />
+              AUDIT &amp; MODIFICATION LOG
+            </span>
+            {(booking.createdAt || booking.createdBy) && (
+              <p className="text-[10px] text-[#777F7B]">
+                Created {booking.createdAt ? new Date(booking.createdAt).toLocaleString('en-IN') : ''}
+                {booking.createdBy ? ` by ${booking.createdBy}` : ''}
+              </p>
+            )}
+            {booking.modificationHistory?.slice(-3).reverse().map((item, idx) => (
+              <div key={idx} className="text-[10px] text-[#17221F] bg-[#F7F6F3] px-2.5 py-1.5 rounded-lg border border-[#E9ECE9]/70">
+                <p className="font-semibold">{item.summary}</p>
+                <p className="text-[#777F7B] mt-0.5">
+                  {item.actor} · {new Date(item.timestamp).toLocaleString('en-IN')}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Sticky Bottom Actions */}
       <div className="p-4 border-t border-[#E9ECE9] bg-white flex flex-col gap-2 relative">
-        <div className="grid grid-cols-2 gap-2">
-          {booking.bookingStatus === 'Pending' ? (
-            <button
-              type="button"
-              disabled={busyAction !== null}
-              onClick={() => runAction('confirm', () => onConfirmPending(booking))}
-              className="py-2.5 px-3 rounded-xl bg-[#004B38] hover:bg-[#003D2E] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{busyAction === 'confirm' ? 'Confirming...' : 'Confirm Hold'}</span>
-            </button>
-          ) : booking.bookingStatus === 'Checked-in' ? (
-            <button
-              type="button"
-              disabled={busyAction !== null}
-              onClick={() => runAction('checkout', () => onCheckOut(booking))}
-              className="py-2.5 px-3 rounded-xl bg-[#003D2E] hover:bg-[#17221F] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{busyAction === 'checkout' ? 'Processing...' : 'Check-out Guest'}</span>
-            </button>
-          ) : booking.bookingStatus === 'Confirmed' ? (
-            <button
-              type="button"
-              disabled={busyAction !== null}
-              onClick={() => runAction('checkin', () => onCheckIn(booking))}
-              className="py-2.5 px-3 rounded-xl bg-[#003D2E] hover:bg-[#004B38] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{busyAction === 'checkin' ? 'Checking in...' : 'Check-in Guest'}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onOpenInvoiceModal(booking, 'invoice')}
-              className="py-2.5 px-3 rounded-xl bg-[#17221F] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span>View Invoice</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => onSendWhatsApp(booking)}
-            className="py-2.5 px-3 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <MessageSquare className="w-3.5 h-3.5" />
-            <span>Send WhatsApp</span>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2">
-          <button
-            type="button"
-            onClick={() => onOpenPaymentModal(booking)}
-            disabled={balanceDue === 0 || booking.bookingStatus === 'Cancelled'}
-            className="py-2 px-2 rounded-xl border border-[#E9ECE9] bg-[#F7F6F3] hover:bg-[#E9ECE9]/60 disabled:opacity-50 text-[11px] font-bold text-[#17221F] flex items-center justify-center gap-1 cursor-pointer"
-          >
-            <CreditCard className="w-3 h-3" />
-            <span>Record Pay</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowMoveRoomPicker((v) => !v)}
-            disabled={booking.bookingStatus === 'Cancelled' || booking.bookingStatus === 'Checked-out'}
-            className="py-2 px-2 rounded-xl border border-[#E9ECE9] bg-[#F7F6F3] hover:bg-[#E9ECE9]/60 disabled:opacity-50 text-[11px] font-bold text-[#17221F] flex items-center justify-center gap-1 cursor-pointer"
-          >
-            <ArrowRightLeft className="w-3 h-3" />
-            <span>Move Room</span>
-          </button>
-
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowMoreMenu((v) => !v)}
-              className="w-full py-2 px-2 rounded-xl border border-[#E9ECE9] bg-[#F7F6F3] hover:bg-[#E9ECE9]/60 text-[11px] font-bold text-[#17221F] flex items-center justify-center gap-1 cursor-pointer"
-            >
-              <MoreHorizontal className="w-3 h-3" />
-              <span>More</span>
-            </button>
-
-            {showMoreMenu && (
-              <div className="absolute bottom-11 right-0 w-48 bg-white rounded-xl border border-[#E9ECE9] shadow-xl py-1.5 z-30 text-xs">
+        {isQuickHold && booking.bookingStatus !== 'Cancelled' ? (
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              {onEditBooking && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowMoreMenu(false);
-                    onOpenInvoiceModal(booking, 'invoice');
-                  }}
-                  className="w-full text-left px-3 py-2 hover:bg-[#F7F6F3] font-semibold text-[#17221F] flex items-center gap-2 cursor-pointer"
+                  disabled={busyAction !== null}
+                  onClick={() => onEditBooking(booking)}
+                  className="py-2.5 px-3 rounded-xl bg-[#004B38] hover:bg-[#003D2E] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <FileText className="w-3.5 h-3.5 text-[#004B38]" />
-                  <span>View Tax Invoice</span>
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>Edit Details</span>
                 </button>
+              )}
+              {onReleaseRoom ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowMoreMenu(false);
-                    onOpenInvoiceModal(booking, 'voucher');
-                  }}
-                  className="w-full text-left px-3 py-2 hover:bg-[#F7F6F3] font-semibold text-[#17221F] flex items-center gap-2 cursor-pointer"
+                  disabled={busyAction !== null}
+                  onClick={() => runAction('release', () => onReleaseRoom(booking))}
+                  className="py-2.5 px-3 rounded-xl border border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-900 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <Printer className="w-3.5 h-3.5 text-[#004B38]" />
-                  <span>Booking Voucher</span>
+                  <Unlock className="w-3.5 h-3.5" />
+                  <span>{busyAction === 'release' ? 'Releasing...' : 'Release Room'}</span>
                 </button>
-                {onEditBooking && booking.bookingStatus !== 'Cancelled' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMoreMenu(false);
-                      onEditBooking(booking);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-[#F7F6F3] font-semibold text-[#17221F] flex items-center gap-2 cursor-pointer"
-                  >
-                    <ArrowRightLeft className="w-3.5 h-3.5 text-[#004B38]" />
-                    <span>Edit Dates / Stay</span>
-                  </button>
-                )}
-                {onViewFullGuestCRM && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMoreMenu(false);
-                      onViewFullGuestCRM(booking);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-[#F7F6F3] font-semibold text-[#17221F] flex items-center gap-2 cursor-pointer"
-                  >
-                    <User className="w-3.5 h-3.5 text-[#004B38]" />
-                    <span>Open Guest CRM</span>
-                  </button>
-                )}
-                {booking.bookingStatus !== 'Cancelled' && booking.bookingStatus !== 'Checked-out' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMoreMenu(false);
-                      void onCancelBooking(booking);
-                    }}
-                    className="w-full text-left px-3 py-2 hover:bg-rose-50 font-semibold text-rose-700 flex items-center gap-2 cursor-pointer border-t border-[#E9ECE9] mt-1"
-                  >
-                    <Ban className="w-3.5 h-3.5" />
-                    <span>Cancel Booking</span>
-                  </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => void onCancelBooking(booking)}
+                  className="py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Ban className="w-3.5 h-3.5" />
+                  <span>Cancel Hold</span>
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setShowMoveRoomPicker((v) => !v)}
+                className="py-2 px-2 rounded-xl border border-[#E9ECE9] bg-[#F7F6F3] hover:bg-[#E9ECE9]/60 text-[11px] font-bold text-[#17221F] flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <ArrowRightLeft className="w-3 h-3" />
+                <span>Move Room</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void onCancelBooking(booking)}
+                className="py-2 px-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-bold text-rose-700 flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <Ban className="w-3 h-3" />
+                <span>Cancel Booking</span>
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              {booking.bookingStatus === 'Pending' ? (
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => runAction('confirm', () => onConfirmPending(booking))}
+                  className="py-2.5 px-3 rounded-xl bg-[#004B38] hover:bg-[#003D2E] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{busyAction === 'confirm' ? 'Confirming...' : 'Confirm Hold'}</span>
+                </button>
+              ) : booking.bookingStatus === 'Checked-in' ? (
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => runAction('checkout', () => onCheckOut(booking))}
+                  className="py-2.5 px-3 rounded-xl bg-[#003D2E] hover:bg-[#17221F] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{busyAction === 'checkout' ? 'Processing...' : 'Check-out Guest'}</span>
+                </button>
+              ) : booking.bookingStatus === 'Confirmed' ? (
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => runAction('checkin', () => onCheckIn(booking))}
+                  className="py-2.5 px-3 rounded-xl bg-[#003D2E] hover:bg-[#004B38] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{busyAction === 'checkin' ? 'Checking in...' : 'Check-in Guest'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onOpenInvoiceModal(booking, 'invoice')}
+                  className="py-2.5 px-3 rounded-xl bg-[#17221F] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>View Invoice</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => onSendWhatsApp(booking)}
+                className="py-2.5 px-3 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>Send WhatsApp</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => onOpenPaymentModal(booking)}
+                disabled={balanceDue === 0 || booking.bookingStatus === 'Cancelled'}
+                className="py-2 px-2 rounded-xl border border-[#E9ECE9] bg-[#F7F6F3] hover:bg-[#E9ECE9]/60 disabled:opacity-50 text-[11px] font-bold text-[#17221F] flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <CreditCard className="w-3 h-3" />
+                <span>Record Pay</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowMoveRoomPicker((v) => !v)}
+                disabled={booking.bookingStatus === 'Cancelled' || booking.bookingStatus === 'Checked-out'}
+                className="py-2 px-2 rounded-xl border border-[#E9ECE9] bg-[#F7F6F3] hover:bg-[#E9ECE9]/60 disabled:opacity-50 text-[11px] font-bold text-[#17221F] flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <ArrowRightLeft className="w-3 h-3" />
+                <span>Move Room</span>
+              </button>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowMoreMenu((v) => !v)}
+                  className="w-full py-2 px-2 rounded-xl border border-[#E9ECE9] bg-[#F7F6F3] hover:bg-[#E9ECE9]/60 text-[11px] font-bold text-[#17221F] flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <MoreHorizontal className="w-3 h-3" />
+                  <span>More</span>
+                </button>
+
+                {showMoreMenu && (
+                  <div className="absolute bottom-11 right-0 w-48 bg-white rounded-xl border border-[#E9ECE9] shadow-xl py-1.5 z-30 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreMenu(false);
+                        onOpenInvoiceModal(booking, 'invoice');
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-[#F7F6F3] font-semibold text-[#17221F] flex items-center gap-2 cursor-pointer"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-[#004B38]" />
+                      <span>View Tax Invoice</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreMenu(false);
+                        onOpenInvoiceModal(booking, 'voucher');
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-[#F7F6F3] font-semibold text-[#17221F] flex items-center gap-2 cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5 text-[#004B38]" />
+                      <span>Booking Voucher</span>
+                    </button>
+                    {onEditBooking && booking.bookingStatus !== 'Cancelled' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMoreMenu(false);
+                          onEditBooking(booking);
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-[#F7F6F3] font-semibold text-[#17221F] flex items-center gap-2 cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-[#004B38]" />
+                        <span>Edit Details / Stay</span>
+                      </button>
+                    )}
+                    {onViewFullGuestCRM && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMoreMenu(false);
+                          onViewFullGuestCRM(booking);
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-[#F7F6F3] font-semibold text-[#17221F] flex items-center gap-2 cursor-pointer"
+                      >
+                        <User className="w-3.5 h-3.5 text-[#004B38]" />
+                        <span>Open Guest CRM</span>
+                      </button>
+                    )}
+                    {booking.bookingStatus !== 'Cancelled' && booking.bookingStatus !== 'Checked-out' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMoreMenu(false);
+                          void onCancelBooking(booking);
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-rose-50 font-semibold text-rose-700 flex items-center gap-2 cursor-pointer border-t border-[#E9ECE9] mt-1"
+                      >
+                        <Ban className="w-3.5 h-3.5" />
+                        <span>Cancel Booking</span>
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
-          </div>
-        </div>
+            </div>
+          </>
+        )}
       </div>
     </aside>
   );

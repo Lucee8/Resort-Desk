@@ -2,6 +2,7 @@ import React from 'react';
 import {
   LayoutDashboard,
   CalendarRange,
+  CalendarDays,
   Users,
   Brush,
   Receipt,
@@ -60,6 +61,7 @@ export default function Sidebar({
   }> = [
     { id: 'dashboard', name: 'Home', icon: LayoutDashboard },
     { id: 'bookings', name: 'Bookings', icon: CalendarRange },
+    { id: 'booking-calendar', name: 'Booking Calendar', icon: CalendarDays },
     {
       id: 'whatsapp',
       name: 'WhatsApp',

@@ -72,6 +72,7 @@ export const ROLE_DEFINITIONS: Record<StaffAccountRole, RoleDefinition> = {
     modules: [
       'dashboard',
       'bookings',
+      'booking-calendar',
       'whatsapp',
       'reviews',
       'reports',
@@ -98,6 +99,7 @@ export const ROLE_DEFINITIONS: Record<StaffAccountRole, RoleDefinition> = {
     modules: [
       'dashboard',
       'bookings',
+      'booking-calendar',
       'whatsapp',
       'reviews',
       'reports',
@@ -148,7 +150,7 @@ export const ROLE_DEFINITIONS: Record<StaffAccountRole, RoleDefinition> = {
     department: 'Front Desk',
     defaultRoute: '/',
     defaultModule: 'dashboard',
-    modules: ['dashboard', 'bookings', 'guests', 'whatsapp', 'billing'],
+    modules: ['dashboard', 'bookings', 'booking-calendar', 'guests', 'whatsapp', 'billing'],
     permissions: [
       'view_dashboard',
       'manage_bookings',
@@ -227,6 +229,7 @@ export const ROLE_DEFINITIONS: Record<StaffAccountRole, RoleDefinition> = {
 export const MODULE_ROUTE_MAP: Record<AppModuleId, string> = {
   dashboard: '/',
   bookings: '/bookings',
+  'booking-calendar': '/booking-calendar',
   whatsapp: '/whatsapp',
   reviews: '/reviews',
   reports: '/analytics',
@@ -243,6 +246,7 @@ export const MODULE_ROUTE_MAP: Record<AppModuleId, string> = {
 export const MODULE_REQUIRED_PERMISSIONS: Record<AppModuleId, PermissionAction[]> = {
   dashboard: ['view_dashboard'],
   bookings: ['manage_bookings', 'checkin_checkout'],
+  'booking-calendar': ['manage_bookings', 'checkin_checkout'],
   whatsapp: ['manage_whatsapp'],
   reviews: ['manage_reviews'],
   reports: ['view_reports', 'export_reports'],
@@ -377,6 +381,7 @@ export function getModuleFromPath(pathname: string): AppModuleId | 'login' {
   if (normalized === '/login') return 'login';
   if (normalized === '/' || normalized === '/dashboard') return 'dashboard';
   if (normalized === '/bookings') return 'bookings';
+  if (normalized === '/booking-calendar') return 'booking-calendar';
   if (normalized === '/whatsapp') return 'whatsapp';
   if (normalized === '/reviews') return 'reviews';
   if (normalized === '/analytics' || normalized === '/reports') return 'reports';
