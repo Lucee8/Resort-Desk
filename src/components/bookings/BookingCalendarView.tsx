@@ -33,6 +33,9 @@ import {
   doesRoomBelongToCategory,
   exportBookingsToCSV,
   formatShortDate,
+  getBookingOccupiedRoomKeys,
+  getBookingRoomAllocations,
+  getBookingRoomDisplayLabel,
   getTodayISO,
   isBookingOccupyingDate,
   isQuickHoldBooking,
@@ -235,14 +238,19 @@ export default function BookingCalendarView({
     const occupiedTodaySet = new Set<string>();
     activeBookings.forEach((b) => {
       if (isBookingOccupyingDate(b, todayISO)) {
-        occupiedTodaySet.add(b.roomId || b.roomNumber);
+        getBookingOccupiedRoomKeys(b).forEach((key) => occupiedTodaySet.add(key));
       }
     });
 
     const totalRoomsCount = rooms.length;
     const maintenanceRoomsToday = rooms.filter((r) => r.status === 'Maintenance').length;
+    const matchedPhysicalOccupiedCount = rooms.filter((r) =>
+      activeBookings.some((b) => isRoomMatch(b, r) && isBookingOccupyingDate(b, todayISO))
+    ).length;
     const occupiedCount =
-      totalRoomsCount > 0 ? Math.min(totalRoomsCount, occupiedTodaySet.size) : 0;
+      totalRoomsCount > 0
+        ? Math.min(totalRoomsCount, Math.max(matchedPhysicalOccupiedCount, occupiedTodaySet.size))
+        : 0;
     const occupancyPct =
       totalRoomsCount > 0 ? Math.round((occupiedCount / totalRoomsCount) * 100) : 0;
 
@@ -393,8 +401,14 @@ export default function BookingCalendarView({
     const q = searchQuery.trim().toLowerCase();
     return bookings.filter((b) => {
       if (b.bookingStatus === 'Cancelled') return false;
-      if (categoryFilter !== 'All' && b.roomCategory.toLowerCase() !== categoryFilter.toLowerCase()) {
-        return false;
+      if (categoryFilter !== 'All') {
+        const catTarget = categoryFilter.trim().toLowerCase();
+        const matchesCat =
+          b.roomCategory.trim().toLowerCase() === catTarget ||
+          getBookingRoomAllocations(b).some(
+            (a) => (a.categoryName || '').trim().toLowerCase() === catTarget
+          );
+        if (!matchesCat) return false;
       }
       if (statusFilter === 'Quick Hold') {
         if (!isQuickHoldBooking(b)) return false;
@@ -407,11 +421,18 @@ export default function BookingCalendarView({
       }
 
       if (q) {
+        const allocMatch = getBookingRoomAllocations(b).some(
+          (a) =>
+            (a.roomName || '').toLowerCase().includes(q) ||
+            (a.roomNumber || '').toLowerCase().includes(q) ||
+            (a.categoryName || '').toLowerCase().includes(q)
+        );
         const hit =
           b.guestName.toLowerCase().includes(q) ||
           (b.bookingCode || b.id).toLowerCase().includes(q) ||
           b.roomNumber.toLowerCase().includes(q) ||
-          (b.guestPhone || '').toLowerCase().includes(q);
+          (b.guestPhone || '').toLowerCase().includes(q) ||
+          allocMatch;
         if (!hit) return false;
       }
       return true;
@@ -443,37 +464,48 @@ export default function BookingCalendarView({
   // Action handlers
   const handleCreateQuickBooking = async (params: {
     guestOrNote: string;
-    room: RoomUnit;
+    rooms: RoomUnit[];
     checkInISO: string;
     checkOutISO: string;
   }) => {
     ensureFirestoreWritable('manage_bookings');
     const saved = await createQuickBookingAtomic({
-      ...params,
+      guestOrNote: params.guestOrNote,
+      rooms: params.rooms,
+      checkInISO: params.checkInISO,
+      checkOutISO: params.checkOutISO,
       createdBy: staffActor,
     });
     setSelectedBookingId(saved.id);
     triggerToast(
-      `Quick Hold ${saved.bookingCode || saved.id} saved for ${saved.roomNumber} (${formatShortDate(params.checkInISO)} – ${formatShortDate(params.checkOutISO)}).`
+      `Quick Hold ${saved.bookingCode || saved.id} saved for ${
+        params.rooms.length > 1
+          ? `${params.rooms.length} rooms (${params.rooms.map((r) => r.roomName).join(', ')})`
+          : saved.roomNumber
+      } (${formatShortDate(params.checkInISO)} – ${formatShortDate(params.checkOutISO)}).`
     );
     return saved;
   };
 
   const handleSubmitFullReservation = async (
     booking: Booking,
-    room: RoomUnit,
+    allocatedRooms: RoomUnit[],
     sendWhatsApp: boolean
   ) => {
     ensureFirestoreWritable('manage_bookings');
+    const roomsLabel =
+      allocatedRooms.length > 1
+        ? `${allocatedRooms.length} rooms`
+        : allocatedRooms[0]?.roomName || booking.roomNumber;
     if (editingBooking) {
       const wasQuick = isQuickHoldBooking(editingBooking);
       const saved = await editReservationAtomic(
         booking,
-        room,
+        allocatedRooms,
         staffActor,
         wasQuick
-          ? `Quick Hold completed with full guest details (${room.roomName})`
-          : `Reservation updated from Booking Calendar (${room.roomName})`
+          ? `Quick Hold completed with full guest details (${roomsLabel})`
+          : `Reservation updated from Booking Calendar (${roomsLabel})`
       );
       setSelectedBookingId(saved.id);
       triggerToast(
@@ -483,7 +515,7 @@ export default function BookingCalendarView({
       );
       setEditingBooking(null);
     } else {
-      const saved = await createReservationAtomic(booking, room);
+      const saved = await createReservationAtomic(booking, allocatedRooms);
       setSelectedBookingId(saved.id);
       triggerToast(`Confirmed ${saved.bookingCode || saved.id} · ${saved.roomNumber}`);
       if (sendWhatsApp) {
@@ -1267,6 +1299,9 @@ export default function BookingCalendarView({
                                           : `#${b.bookingCode}`
                                         : `#${b.id}`;
 
+                                      const allocCount = getBookingRoomAllocations(b).length;
+                                      const barTitle = `${b.guestName} (${displayCode})${allocCount > 1 ? ` · ${getBookingRoomDisplayLabel(b)}` : ''} · ${formatShortDate(checkInISO)} – ${formatShortDate(checkOutISO)}${isQuick ? ' · Details Pending' : ''}`;
+
                                       return (
                                         <button
                                           key={b.id}
@@ -1276,7 +1311,7 @@ export default function BookingCalendarView({
                                             left: `${leftPx}px`,
                                             width: `${widthPx}px`,
                                           }}
-                                          title={`${b.guestName} (${displayCode}) · ${formatShortDate(checkInISO)} – ${formatShortDate(checkOutISO)}${isQuick ? ' · Details Pending' : ''}`}
+                                          title={barTitle}
                                           className={`absolute top-1.5 bottom-1.5 rounded-lg px-2.5 py-1 flex flex-col justify-center text-left z-10 overflow-hidden shadow-2xs hover:brightness-97 transition-all cursor-pointer ${getBookingBarClasses(
                                             b,
                                             isSelected

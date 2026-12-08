@@ -79,8 +79,10 @@ import {
   doesRoomBelongToCategory,
   formatFullDate,
   formatShortDate,
+  getBookingOccupiedRoomKeys,
   getTodayISO,
   isBookingOccupyingDate,
+  isRoomMatch,
   parseISODate,
   resolveBookingDatesISO,
 } from './utils/bookingUtils';
@@ -412,11 +414,15 @@ export default function App() {
     const occupiedRoomKeys = new Set<string>();
     bookings.forEach((b) => {
       if (isBookingOccupyingDate(b, todayISO)) {
-        occupiedRoomKeys.add(b.roomId || b.roomNumber);
+        getBookingOccupiedRoomKeys(b).forEach((k) => occupiedRoomKeys.add(k));
       }
     });
-    return Math.min(totalRooms || occupiedRoomKeys.size, occupiedRoomKeys.size);
-  }, [bookings, todayISO, totalRooms]);
+    const matchedPhysicalCount = rooms.filter((r) =>
+      bookings.some((b) => isRoomMatch(b, r) && isBookingOccupyingDate(b, todayISO))
+    ).length;
+    const count = Math.max(matchedPhysicalCount, occupiedRoomKeys.size);
+    return Math.min(totalRooms || count, count);
+  }, [bookings, rooms, todayISO, totalRooms]);
 
   const occupancyRate = useMemo(() => {
     if (totalRooms <= 0) return 0;
@@ -543,7 +549,11 @@ export default function App() {
       const dateObj = parseISODate(iso);
       const dayLabel = dateObj.toLocaleDateString('en-IN', { weekday: 'short' });
       const activeForDay = bookings.filter((b) => isBookingOccupyingDate(b, iso));
-      const uniqueRooms = new Set(activeForDay.map((b) => b.roomId || b.roomNumber)).size;
+      const uniqueKeySet = new Set<string>();
+      activeForDay.forEach((b) => {
+        getBookingOccupiedRoomKeys(b).forEach((k) => uniqueKeySet.add(k));
+      });
+      const uniqueRooms = Math.min(totalRooms || uniqueKeySet.size, uniqueKeySet.size);
       const rate = totalRooms > 0 ? Math.min(100, Math.round((uniqueRooms / totalRooms) * 100)) : 0;
       days.push({
         day: dayLabel,
@@ -1554,8 +1564,8 @@ export default function App() {
           categories={syncedCategories}
           existingBookings={bookings}
           existingGuests={guestsCRM}
-          onSubmitBooking={async (newB, room) => {
-            await createReservationAtomic(newB, room);
+          onSubmitBooking={async (newB, allocatedRooms) => {
+            await createReservationAtomic(newB, allocatedRooms);
             triggerToast(`Reservation ${newB.bookingCode || ''} saved for ${newB.guestName}`);
           }}
         />

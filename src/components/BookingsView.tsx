@@ -17,6 +17,7 @@ import {
 import {
   addDaysISO,
   doesRoomBelongToCategory,
+  getBookingRoomAllocations,
   getTodayISO,
   resolveBookingDatesISO,
 } from '../utils/bookingUtils';
@@ -197,7 +198,15 @@ export default function BookingsView({
   const filteredBookings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return bookings.filter((b) => {
-      if (categoryFilter !== 'All' && b.roomCategory !== categoryFilter) return false;
+      if (categoryFilter !== 'All') {
+        const catTarget = categoryFilter.trim().toLowerCase();
+        const matchesCat =
+          b.roomCategory.trim().toLowerCase() === catTarget ||
+          getBookingRoomAllocations(b).some(
+            (a) => (a.categoryName || '').trim().toLowerCase() === catTarget
+          );
+        if (!matchesCat) return false;
+      }
       if (statusFilter !== 'All' && statusFilter !== 'Maint.') {
         if (b.bookingStatus !== statusFilter) return false;
       }
@@ -205,11 +214,18 @@ export default function BookingsView({
         return false;
       }
       if (q) {
+        const allocMatch = getBookingRoomAllocations(b).some(
+          (a) =>
+            (a.roomName || '').toLowerCase().includes(q) ||
+            (a.roomNumber || '').toLowerCase().includes(q) ||
+            (a.categoryName || '').toLowerCase().includes(q)
+        );
         const hit =
           b.guestName.toLowerCase().includes(q) ||
           (b.bookingCode || b.id).toLowerCase().includes(q) ||
           b.roomNumber.toLowerCase().includes(q) ||
-          b.guestPhone.toLowerCase().includes(q);
+          b.guestPhone.toLowerCase().includes(q) ||
+          allocMatch;
         if (!hit) return false;
       }
       return true;
@@ -233,17 +249,17 @@ export default function BookingsView({
 
   const handleSubmitReservation = async (
     booking: Booking,
-    room: RoomUnit,
+    roomOrRooms: RoomUnit | RoomUnit[],
     sendWhatsApp: boolean
   ) => {
     ensureFirestoreWritable('manage_bookings');
     if (editingBooking) {
-      const saved = await editReservationAtomic(booking, room, staffActor);
+      const saved = await editReservationAtomic(booking, roomOrRooms, staffActor);
       setSelectedBookingId(saved.id);
       triggerToast(`Updated reservation ${saved.bookingCode || saved.id} for ${saved.guestName}`);
       setEditingBooking(null);
     } else {
-      const saved = await createReservationAtomic(booking, room);
+      const saved = await createReservationAtomic(booking, roomOrRooms);
       setSelectedBookingId(saved.id);
       triggerToast(`Confirmed ${saved.bookingCode || saved.id} · ${saved.roomNumber}`);
       if (sendWhatsApp) {

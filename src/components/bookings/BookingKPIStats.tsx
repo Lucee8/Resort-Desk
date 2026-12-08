@@ -1,7 +1,13 @@
 import React from 'react';
 import { LogIn, LogOut, BedDouble, CalendarClock } from 'lucide-react';
 import { Booking, RoomUnit } from '../../types';
-import { getTodayISO, isBookingOccupyingDate, resolveBookingDatesISO } from '../../utils/bookingUtils';
+import {
+  getBookingOccupiedRoomKeys,
+  getTodayISO,
+  isBookingOccupyingDate,
+  isRoomMatch,
+  resolveBookingDatesISO,
+} from '../../utils/bookingUtils';
 
 interface BookingKPIStatsProps {
   bookings: Booking[];
@@ -39,11 +45,16 @@ export default function BookingKPIStats({
   const occupiedTodaySet = new Set<string>();
   for (const b of activeBookings) {
     if (isBookingOccupyingDate(b, todayISO)) {
-      occupiedTodaySet.add(b.roomId || b.roomNumber);
+      getBookingOccupiedRoomKeys(b).forEach((key) => occupiedTodaySet.add(key));
     }
   }
+  const matchedPhysicalOccupiedCount = rooms.filter((r) =>
+    activeBookings.some((b) => isRoomMatch(b, r) && isBookingOccupyingDate(b, todayISO))
+  ).length;
   const occupiedCount =
-    totalRoomsCount > 0 ? Math.min(totalRoomsCount, occupiedTodaySet.size) : 0;
+    totalRoomsCount > 0
+      ? Math.min(totalRoomsCount, Math.max(matchedPhysicalOccupiedCount, occupiedTodaySet.size))
+      : 0;
   const occupancyRate =
     totalRoomsCount > 0 ? Math.round((occupiedCount / totalRoomsCount) * 100) : 0;
 

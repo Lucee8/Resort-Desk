@@ -22,6 +22,8 @@ import { Booking, RoomUnit } from '../../types';
 import {
   formatFullDate,
   formatINR,
+  getBookingRoomAllocations,
+  getBookingRoomIds,
   getPropertyBillingGSTSettings,
   isQuickHoldBooking,
   isRoomAvailableForRange,
@@ -93,9 +95,13 @@ export default function GuestDetailsDrawer({
   const gstRate = booking.gstRateApplied ?? gstSettings.defaultGstRate;
   const sacCode = booking.sacCode ?? '996311';
 
+  const allocatedRooms = getBookingRoomAllocations(booking);
+  const bookingRoomIds = getBookingRoomIds(booking);
+  const isMultiRoom = allocatedRooms.length > 1;
+
   const availableTargetRooms = rooms.filter(
     (r) =>
-      r.id !== booking.roomId &&
+      !bookingRoomIds.includes(r.id) &&
       r.roomName !== booking.roomNumber &&
       isRoomAvailableForRange(r, allBookings, checkInISO, checkOutISO, booking.id)
   );
@@ -269,12 +275,14 @@ export default function GuestDetailsDrawer({
             </div>
           </div>
 
-          {/* Room Unit Card + Inline Move Room */}
+          {/* Room Unit Card + Inline Move Room / Multi-Room List */}
           <div className="mt-3 p-3 rounded-xl bg-[#F7F6F3] border border-[#E9ECE9]">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
                 <p className="text-xs font-extrabold text-[#17221F] truncate">
-                  {booking.roomNumber} · {booking.roomCategory}
+                  {isMultiRoom
+                    ? `${allocatedRooms.length} Rooms Allocated`
+                    : `${booking.roomNumber} · ${booking.roomCategory}`}
                 </p>
                 <p className="text-[10px] text-[#777F7B] font-medium mt-0.5">
                   {booking.adults || 2} Adults
@@ -284,16 +292,50 @@ export default function GuestDetailsDrawer({
                   · {booking.mealPlan || 'Room Only'}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowMoveRoomPicker((v) => !v)}
-                className="text-[11px] font-bold text-[#004B38] hover:underline shrink-0 cursor-pointer"
-              >
-                {showMoveRoomPicker ? 'Close' : 'Change'}
-              </button>
+              {isMultiRoom && onEditBooking ? (
+                <button
+                  type="button"
+                  onClick={() => onEditBooking(booking)}
+                  className="text-[11px] font-bold text-[#004B38] hover:underline shrink-0 cursor-pointer"
+                >
+                  Edit Rooms
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowMoveRoomPicker((v) => !v)}
+                  className="text-[11px] font-bold text-[#004B38] hover:underline shrink-0 cursor-pointer"
+                >
+                  {showMoveRoomPicker ? 'Close' : 'Change'}
+                </button>
+              )}
             </div>
 
-            {showMoveRoomPicker && (
+            {isMultiRoom && (
+              <div className="mt-2.5 pt-2 border-t border-[#E9ECE9] flex flex-col gap-1.5">
+                {allocatedRooms.map((alloc, idx) => (
+                  <div
+                    key={`${alloc.roomId || alloc.roomName}-${idx}`}
+                    className="flex items-center justify-between gap-2 text-[11px] bg-white px-2.5 py-1.5 rounded-lg border border-[#E9ECE9]"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-bold text-[#17221F] truncate block">
+                        {alloc.roomName}
+                        {alloc.roomNumber && alloc.roomNumber !== alloc.roomName
+                          ? ` (#${alloc.roomNumber})`
+                          : ''}
+                      </span>
+                      <span className="text-[10px] text-[#777F7B]">{alloc.categoryName}</span>
+                    </div>
+                    <span className="font-bold text-[#004B38] tabular-nums shrink-0">
+                      {formatINR(alloc.ratePerNight)}/N
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {!isMultiRoom && showMoveRoomPicker && (
               <div className="mt-2.5 pt-2.5 border-t border-[#E9ECE9] flex flex-col gap-1.5">
                 <p className="text-[10px] font-bold text-[#777F7B] uppercase">
                   Move to Available Cottage / Villa
@@ -544,11 +586,17 @@ export default function GuestDetailsDrawer({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => setShowMoveRoomPicker((v) => !v)}
+                onClick={() => {
+                  if (isMultiRoom && onEditBooking) {
+                    onEditBooking(booking);
+                  } else {
+                    setShowMoveRoomPicker((v) => !v);
+                  }
+                }}
                 className="py-2 px-2 rounded-xl border border-[#E9ECE9] bg-[#F7F6F3] hover:bg-[#E9ECE9]/60 text-[11px] font-bold text-[#17221F] flex items-center justify-center gap-1 cursor-pointer"
               >
                 <ArrowRightLeft className="w-3 h-3" />
-                <span>Move Room</span>
+                <span>{isMultiRoom ? 'Change Rooms' : 'Move Room'}</span>
               </button>
               <button
                 type="button"
@@ -627,12 +675,18 @@ export default function GuestDetailsDrawer({
 
               <button
                 type="button"
-                onClick={() => setShowMoveRoomPicker((v) => !v)}
+                onClick={() => {
+                  if (isMultiRoom && onEditBooking) {
+                    onEditBooking(booking);
+                  } else {
+                    setShowMoveRoomPicker((v) => !v);
+                  }
+                }}
                 disabled={booking.bookingStatus === 'Cancelled' || booking.bookingStatus === 'Checked-out'}
                 className="py-2 px-2 rounded-xl border border-[#E9ECE9] bg-[#F7F6F3] hover:bg-[#E9ECE9]/60 disabled:opacity-50 text-[11px] font-bold text-[#17221F] flex items-center justify-center gap-1 cursor-pointer"
               >
                 <ArrowRightLeft className="w-3 h-3" />
-                <span>Move Room</span>
+                <span>{isMultiRoom ? 'Change Rooms' : 'Move Room'}</span>
               </button>
 
               <div className="relative">

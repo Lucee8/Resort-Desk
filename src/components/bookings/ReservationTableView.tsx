@@ -1,7 +1,14 @@
 import React from 'react';
 import { CheckCircle2, MessageSquare, FileText, CreditCard, Eye } from 'lucide-react';
 import { Booking } from '../../types';
-import { formatFullDate, formatINR, isQuickHoldBooking, resolveBookingDatesISO } from '../../utils/bookingUtils';
+import {
+  formatFullDate,
+  formatINR,
+  getBookingRoomAllocations,
+  getBookingRoomDisplayLabel,
+  isQuickHoldBooking,
+  resolveBookingDatesISO,
+} from '../../utils/bookingUtils';
 
 interface ReservationTableViewProps {
   bookings: Booking[];
@@ -89,9 +96,27 @@ export default function ReservationTableView({
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-4">
-                      <p className="font-bold text-[#17221F]">{b.roomNumber}</p>
-                      <p className="text-[10px] text-[#777F7B] font-medium">{b.roomCategory}</p>
+                    <td className="py-3.5 px-4" title={getBookingRoomDisplayLabel(b)}>
+                      {(() => {
+                        const allocs = getBookingRoomAllocations(b);
+                        return (
+                          <>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <p className="font-bold text-[#17221F]">{b.roomNumber}</p>
+                              {allocs.length > 1 && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-[#B7F2DC]/70 text-[#004B38] text-[10px] font-extrabold tabular-nums">
+                                  {allocs.length} Rooms
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[10px] text-[#777F7B] font-medium">
+                              {allocs.length > 1
+                                ? allocs.map((a) => `${a.roomName} (${a.categoryName})`).join(', ')
+                                : b.roomCategory}
+                            </p>
+                          </>
+                        );
+                      })()}
                     </td>
 
                     <td className="py-3.5 px-4">

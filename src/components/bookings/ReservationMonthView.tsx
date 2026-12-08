@@ -1,6 +1,7 @@
 import React from 'react';
 import { Booking, RoomUnit } from '../../types';
 import {
+  getBookingOccupiedRoomKeys,
   getTodayISO,
   isBookingOccupyingDate,
   parseISODate,
@@ -73,9 +74,13 @@ export default function ReservationMonthView({
           const dayBookings = bookings.filter(
             (b) => b.bookingStatus !== 'Cancelled' && isBookingOccupyingDate(b, cell.iso)
           );
+          const dayOccupiedKeys = new Set<string>();
+          dayBookings.forEach((b) =>
+            getBookingOccupiedRoomKeys(b).forEach((k) => dayOccupiedKeys.add(k))
+          );
           const occPct =
             totalRoomsCount > 0
-              ? Math.min(100, Math.round((dayBookings.length / totalRoomsCount) * 100))
+              ? Math.min(100, Math.round((dayOccupiedKeys.size / totalRoomsCount) * 100))
               : 0;
           const isToday = cell.iso === todayISO;
 

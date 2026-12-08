@@ -1,6 +1,7 @@
 import {
   BillingGSTSettings,
   Booking,
+  BookingRoomAllocation,
   BookingSourceChannel,
   MealPlanType,
   RoomUnit,
@@ -151,12 +152,134 @@ export function isQuickHoldBooking(booking: Booking): boolean {
   return Boolean(booking.isQuickHold || booking.detailsPending);
 }
 
+export function roomToAllocation(room: RoomUnit): BookingRoomAllocation {
+  return {
+    roomId: room.id,
+    roomNumber: room.roomNumber || room.roomName,
+    roomName: room.roomName || room.roomNumber,
+    categoryId: room.categoryId,
+    categoryName: room.categoryName,
+    ratePerNight: room.ratePerNight || 0,
+  };
+}
+
+export function getBookingRoomAllocations(booking: Booking): BookingRoomAllocation[] {
+  if (booking.roomAllocations && booking.roomAllocations.length > 0) {
+    const seen = new Set<string>();
+    const list: BookingRoomAllocation[] = [];
+    for (const alloc of booking.roomAllocations) {
+      const key = alloc.roomId || alloc.roomName || alloc.roomNumber;
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      list.push(alloc);
+    }
+    if (list.length > 0) return list;
+  }
+  if (!booking.roomId && !booking.roomNumber) return [];
+  return [
+    {
+      roomId: booking.roomId || '',
+      roomNumber: booking.roomNumber,
+      roomName: booking.roomNumber,
+      categoryName: booking.roomCategory || booking.roomType || '',
+      ratePerNight: booking.avgDailyRate || 0,
+    },
+  ];
+}
+
+export function getBookingRoomIds(booking: Booking): string[] {
+  const seen = new Set<string>();
+  const addId = (id?: string) => {
+    const trimmed = (id || '').trim();
+    if (trimmed) seen.add(trimmed);
+  };
+  (booking.roomIds || []).forEach(addId);
+  (booking.roomAllocations || []).forEach((a) => addId(a.roomId));
+  addId(booking.roomId);
+  return Array.from(seen);
+}
+
+export function getBookingOccupiedRoomKeys(booking: Booking): string[] {
+  const allocs = getBookingRoomAllocations(booking);
+  if (allocs.length > 0) {
+    return Array.from(
+      new Set(allocs.map((a) => a.roomId || a.roomName || a.roomNumber).filter(Boolean))
+    );
+  }
+  const ids = getBookingRoomIds(booking);
+  if (ids.length > 0) return ids;
+  return booking.roomNumber ? [booking.roomNumber] : [];
+}
+
+export function formatBookingRoomSummary(
+  allocations: BookingRoomAllocation[],
+  maxLength = 80
+): string {
+  if (allocations.length === 0) return 'Unassigned';
+  if (allocations.length === 1) {
+    return (allocations[0].roomName || allocations[0].roomNumber || 'Room').slice(0, maxLength);
+  }
+  const joined = allocations.map((a) => a.roomName || a.roomNumber).filter(Boolean).join(', ');
+  if (joined.length <= maxLength) return joined;
+  const first = allocations[0].roomName || allocations[0].roomNumber || 'Room';
+  const suffix = ` (+${allocations.length - 1} more)`;
+  return `${first.slice(0, Math.max(1, maxLength - suffix.length))}${suffix}`.slice(0, maxLength);
+}
+
+export function formatBookingCategorySummary(
+  allocations: BookingRoomAllocation[],
+  maxLength = 80
+): string {
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  for (const a of allocations) {
+    const name = (a.categoryName || '').trim();
+    const key = name.toLowerCase();
+    if (name && !seen.has(key)) {
+      seen.add(key);
+      unique.push(name);
+    }
+  }
+  if (unique.length === 0) return '';
+  if (unique.length === 1) return unique[0].slice(0, maxLength);
+  const joined = unique.join(' · ');
+  if (joined.length <= maxLength) return joined;
+  const suffix = ` (+${unique.length - 1} more)`;
+  return `${unique[0].slice(0, Math.max(1, maxLength - suffix.length))}${suffix}`.slice(0, maxLength);
+}
+
+export function getBookingRoomDisplayLabel(booking: Booking): string {
+  const allocs = getBookingRoomAllocations(booking);
+  if (allocs.length <= 1) {
+    return allocs[0]?.roomName || booking.roomNumber;
+  }
+  return `${allocs.length} Rooms: ${allocs.map((a) => a.roomName || a.roomNumber).join(', ')}`;
+}
+
 export function isRoomMatch(booking: Booking, room: RoomUnit): boolean {
-  if (booking.roomId && booking.roomId === room.id) return true;
+  if (booking.roomAllocations && booking.roomAllocations.length > 0) {
+    const rName = room.roomName.toLowerCase().trim();
+    const rNum = room.roomNumber.toLowerCase().trim();
+    return booking.roomAllocations.some((alloc) => {
+      if (alloc.roomId && alloc.roomId === room.id) return true;
+      if (!alloc.roomId) {
+        const aName = (alloc.roomName || '').toLowerCase().trim();
+        const aNum = (alloc.roomNumber || '').toLowerCase().trim();
+        return aName === rName || aNum === rNum;
+      }
+      return false;
+    });
+  }
+  if (booking.roomIds && booking.roomIds.length > 0) {
+    return booking.roomIds.includes(room.id);
+  }
+  if (booking.roomId) {
+    return booking.roomId === room.id;
+  }
   const bRoom = booking.roomNumber.toLowerCase().trim();
   const rNum = room.roomNumber.toLowerCase().trim();
   const rName = room.roomName.toLowerCase().trim();
-  return bRoom === rName || bRoom === rNum || bRoom.includes(rNum);
+  return bRoom === rName || bRoom === rNum || (Boolean(rNum) && bRoom.includes(rNum));
 }
 
 export function getRoomConflict(
@@ -181,14 +304,20 @@ export function isRoomAvailableForRange(
   checkInISO: string,
   checkOutISO: string,
   excludeBookingId?: string,
-  currentBookingRoomId?: string
+  currentBookingRoomIdOrIds?: string | string[]
 ): boolean {
   if (room.status === 'Maintenance') return false;
   const todayISO = getTodayISO();
   const overlapsToday = Boolean(checkInISO && checkOutISO && checkInISO <= todayISO && checkOutISO > todayISO);
+  const ownedIds = Array.isArray(currentBookingRoomIdOrIds)
+    ? currentBookingRoomIdOrIds
+    : currentBookingRoomIdOrIds
+      ? [currentBookingRoomIdOrIds]
+      : [];
+  const isOwnedByCurrentBooking = ownedIds.includes(room.id);
   if (
     overlapsToday &&
-    room.id !== currentBookingRoomId &&
+    !isOwnedByCurrentBooking &&
     (room.status === 'Deep Clean' || room.status === 'Occupied')
   ) {
     return false;
@@ -238,7 +367,7 @@ export function getCategoryAvailabilitySummary(params: {
   checkOutISO: string;
   nights: number;
   excludeBookingId?: string;
-  currentBookingRoomId?: string;
+  currentBookingRoomId?: string | string[];
 }): CategoryAvailabilitySummary {
   const {
     categoryName,
@@ -478,12 +607,17 @@ export function buildWhatsAppLink(phone: string, message: string): string {
 export function buildBookingVoucherMessage(booking: Booking): string {
   const { checkInISO, checkOutISO } = resolveBookingDatesISO(booking);
   const balance = Math.max(0, booking.balanceDue ?? booking.amount - (booking.advancePaid || 0));
+  const allocs = getBookingRoomAllocations(booking);
+  const roomsText =
+    allocs.length > 1
+      ? `${allocs.length} Cottages (${allocs.map((a) => `${a.roomName} · ${a.categoryName}`).join(', ')})`
+      : `${booking.roomNumber} (${booking.roomCategory})`;
   return [
     `Namaste ${booking.guestName}! 🌴`,
     `Your reservation at *Mykonos Cottage, Tarkarli* is ${booking.bookingStatus.toUpperCase()}.`,
     ``,
     `• Booking ID: ${booking.bookingCode || booking.id}`,
-    `• Cottage / Villa: ${booking.roomNumber} (${booking.roomCategory})`,
+    `• Cottage / Villa: ${roomsText}`,
     `• Check-in: ${formatFullDate(checkInISO)} (${booking.arrivalTime || '02:00 PM'})`,
     `• Check-out: ${formatFullDate(checkOutISO)} (${booking.checkoutTime || '11:00 AM'})`,
     `• Total Tariff (incl. GST): ${formatINR(booking.amount)}`,
@@ -529,14 +663,19 @@ export function exportBookingsToCSV(bookings: Booking[], filenamePrefix = 'mykon
     const { checkInISO, checkOutISO } = resolveBookingDatesISO(b);
     const adv = b.advancePaid ?? (b.paymentStatus === 'Paid' ? b.amount : 0);
     const bal = Math.max(0, b.balanceDue ?? b.amount - adv);
+    const allocs = getBookingRoomAllocations(b);
+    const roomCsv =
+      allocs.length > 1 ? allocs.map((a) => a.roomName || a.roomNumber).join(' + ') : b.roomNumber;
+    const catCsv =
+      allocs.length > 1 ? formatBookingCategorySummary(allocs, 200) : b.roomCategory;
     return [
       b.bookingCode || b.id,
       b.folioNumber || b.invoice.invoiceNumber,
       b.guestName,
       b.guestPhone,
       b.guestEmail,
-      b.roomNumber,
-      b.roomCategory,
+      roomCsv,
+      catCsv,
       checkInISO,
       checkOutISO,
       b.nights,

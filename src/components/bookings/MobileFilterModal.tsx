@@ -20,6 +20,7 @@ import {
   diffNights,
   doesRoomBelongToCategory,
   formatFullDate,
+  getBookingRoomAllocations,
   getCategoryAvailabilitySummary,
   getTodayISO,
   resolveBookingDatesISO,
@@ -54,13 +55,20 @@ export function countMatchingMobileFilters(
   f: MobileFilterState
 ): Booking[] {
   return bookings.filter((b) => {
+    const allocs = getBookingRoomAllocations(b);
     const q = f.searchQuery.trim().toLowerCase();
     if (q) {
       const hit =
         b.guestName.toLowerCase().includes(q) ||
         (b.bookingCode || b.id).toLowerCase().includes(q) ||
         b.roomNumber.toLowerCase().includes(q) ||
-        b.guestPhone.toLowerCase().includes(q);
+        b.guestPhone.toLowerCase().includes(q) ||
+        allocs.some(
+          (a) =>
+            a.roomName.toLowerCase().includes(q) ||
+            a.roomNumber.toLowerCase().includes(q) ||
+            a.categoryName.toLowerCase().includes(q)
+        );
       if (!hit) return false;
     }
 
@@ -68,8 +76,11 @@ export function countMatchingMobileFilters(
       return false;
     }
 
-    if (f.categories.length > 0 && !f.categories.includes(b.roomCategory)) {
-      return false;
+    if (f.categories.length > 0) {
+      const catMatches =
+        f.categories.includes(b.roomCategory) ||
+        allocs.some((a) => f.categories.includes(a.categoryName));
+      if (!catMatches) return false;
     }
 
     if (f.paymentFilter !== 'all' && b.paymentStatus !== f.paymentFilter) {

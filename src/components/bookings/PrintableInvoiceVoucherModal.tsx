@@ -15,6 +15,8 @@ import {
   buildWhatsAppLink,
   formatFullDate,
   formatINR,
+  getBookingRoomAllocations,
+  getBookingRoomDisplayLabel,
   getPropertyBillingGSTSettings,
   resolveBookingDatesISO,
 } from '../../utils/bookingUtils';
@@ -228,9 +230,11 @@ export default function PrintableInvoiceVoucherModal({
                   <p className="font-bold text-[#17221F] mt-0.5">{formatFullDate(checkOutISO)}</p>
                   <p className="text-[10px] text-[#777F7B]">{booking.checkoutTime || '11:00 AM'}</p>
                 </div>
-                <div className="col-span-2 pt-2 border-t border-[#E9ECE9] flex items-center justify-between">
+                <div className="col-span-2 pt-2 border-t border-[#E9ECE9] flex items-center justify-between gap-2">
                   <span className="font-bold text-[#004B38]">
-                    {booking.roomNumber} · {booking.roomCategory}
+                    {getBookingRoomAllocations(booking).length > 1
+                      ? getBookingRoomDisplayLabel(booking)
+                      : `${booking.roomNumber} · ${booking.roomCategory}`}
                   </span>
                   <span className="font-bold text-[#17221F] tabular-nums">
                     {booking.nights} {booking.nights === 1 ? 'Night' : 'Nights'} · {booking.adults || 2}{' '}

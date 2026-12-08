@@ -218,6 +218,15 @@ export interface RoomUnit {
   thumbnailUrl?: string;
 }
 
+export interface BookingRoomAllocation {
+  roomId: string;
+  roomNumber: string;
+  roomName: string;
+  categoryId?: string;
+  categoryName: string;
+  ratePerNight: number;
+}
+
 export interface Booking {
   id: string;
   bookingCode?: string;
@@ -228,6 +237,8 @@ export interface Booking {
   guestPhone: string;
   guestCity?: string;
   roomId?: string;
+  roomIds?: string[];
+  roomAllocations?: BookingRoomAllocation[];
   roomNumber: string;
   roomType: string;
   roomCategory: string; // 'King Bed', 'Terrace', etc.

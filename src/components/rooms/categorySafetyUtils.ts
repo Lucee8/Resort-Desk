@@ -47,13 +47,27 @@ export function analyzeCategoryDeletionSafety(
     const bCatRaw = (b.roomCategory || '').trim();
     const bTypeRaw = (b.roomType || '').trim();
     const bRoomNum = (b.roomNumber || '').trim().toLowerCase();
+    const allocMatch = (b.roomAllocations || []).some((alloc) => {
+      const aCat = (alloc.categoryName || '').trim();
+      const aNum = (alloc.roomNumber || '').trim().toLowerCase();
+      return (
+        (alloc.categoryId && alloc.categoryId.trim() === catId) ||
+        aCat.toLowerCase() === catNameLower ||
+        aCat === catId ||
+        (alloc.roomId ? assignedRoomIds.has(alloc.roomId) : false) ||
+        (aNum ? assignedRoomNumbers.has(aNum) : false)
+      );
+    });
+    const roomIdsMatch = (b.roomIds || []).some((rid) => assignedRoomIds.has(rid));
     return (
       bCatRaw.toLowerCase() === catNameLower ||
       bCatRaw === catId ||
       bTypeRaw.toLowerCase() === catNameLower ||
       bTypeRaw === catId ||
       (b.roomId ? assignedRoomIds.has(b.roomId) : false) ||
-      (bRoomNum ? assignedRoomNumbers.has(bRoomNum) : false)
+      (bRoomNum ? assignedRoomNumbers.has(bRoomNum) : false) ||
+      allocMatch ||
+      roomIdsMatch
     );
   });
 

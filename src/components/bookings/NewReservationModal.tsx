@@ -22,17 +22,23 @@ import {
 } from '../../types';
 import {
   addDaysISO,
-  calculateBookingFolio,
   diffNights,
   doesRoomBelongToCategory,
+  formatBookingCategorySummary,
+  formatBookingRoomSummary,
   formatFullDate,
   formatINR,
   formatShortDate,
+  getBookingRoomAllocations,
+  getBookingRoomIds,
   getCategoryAvailabilitySummary,
   getPropertyBillingGSTSettings,
+  getRoomConflict,
   getTodayISO,
   isQuickHoldBooking,
+  isRoomAvailableForRange,
   MEAL_PLAN_RATES_PER_PERSON,
+  roomToAllocation,
   SOURCE_CHANNELS,
 } from '../../utils/bookingUtils';
 import { uploadGuestIdDocument } from '../../services/bookingsService';
@@ -47,7 +53,7 @@ interface NewReservationModalProps {
   prefillCheckInISO?: string | null;
   editingBooking?: Booking | null;
   onClose: () => void;
-  onSubmitBooking: (booking: Booking, room: RoomUnit, sendWhatsApp: boolean) => Promise<void>;
+  onSubmitBooking: (booking: Booking, rooms: RoomUnit[], sendWhatsApp: boolean) => Promise<void>;
 }
 
 const MEAL_PLANS: MealPlanType[] = [
@@ -75,16 +81,26 @@ export default function NewReservationModal({
   const defaultCheckOut =
     editingBooking?.checkOutDateISO || addDaysISO(defaultCheckIn, 2);
 
+  const editingAllocations = useMemo(
+    () => (editingBooking ? getBookingRoomAllocations(editingBooking) : []),
+    [editingBooking]
+  );
+  const ownedBookingRoomIds = useMemo(
+    () => (editingBooking ? getBookingRoomIds(editingBooking) : []),
+    [editingBooking]
+  );
+
   const dynamicCategoryNames = useMemo(() => {
     const names = resolveDynamicCategoryNames(categories);
-    if (
-      editingBooking?.roomCategory &&
-      !names.some((n) => n.toLowerCase() === editingBooking.roomCategory.toLowerCase())
-    ) {
-      return [...names, editingBooking.roomCategory];
-    }
+    const ensureCat = (catName?: string) => {
+      if (catName && !names.some((n) => n.toLowerCase() === catName.toLowerCase())) {
+        names.push(catName);
+      }
+    };
+    ensureCat(editingBooking?.roomCategory);
+    editingAllocations.forEach((a) => ensureCat(a.categoryName));
     return names;
-  }, [categories, editingBooking?.roomCategory]);
+  }, [categories, editingBooking?.roomCategory, editingAllocations]);
 
   // Step 1: Stay Dates & Room Allocation
   const [checkInISO, setCheckInISO] = useState(defaultCheckIn);
@@ -92,14 +108,27 @@ export default function NewReservationModal({
   const [adults, setAdults] = useState(editingBooking?.adults || 2);
   const [children, setChildren] = useState(editingBooking?.children || 0);
   const [selectedCategory, setSelectedCategory] = useState<string>(
-    editingBooking?.roomCategory ||
+    editingAllocations[0]?.categoryName ||
+      editingBooking?.roomCategory ||
       prefillRoom?.categoryName ||
       dynamicCategoryNames[0] ||
       'Private Pool Villa'
   );
-  const [selectedRoomId, setSelectedRoomId] = useState<string>(
-    editingBooking?.roomId || prefillRoom?.id || ''
-  );
+  const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>(() => {
+    if (editingBooking) {
+      const ids = getBookingRoomIds(editingBooking);
+      if (ids.length > 0) return ids;
+      const fallbackMatched = editingAllocations
+        .map((a) => rooms.find((r) => r.roomName === a.roomName || r.roomNumber === a.roomNumber)?.id)
+        .filter((id): id is string => Boolean(id));
+      if (fallbackMatched.length > 0) return fallbackMatched;
+    }
+    if (prefillRoom?.id) return [prefillRoom.id];
+    const firstAvail = rooms.find((r) =>
+      isRoomAvailableForRange(r, existingBookings, defaultCheckIn, defaultCheckOut)
+    );
+    return firstAvail ? [firstAvail.id] : [];
+  });
 
   // Step 2: Guest Particulars & Identity
   const [guestLookup, setGuestLookup] = useState('');
@@ -174,7 +203,7 @@ export default function NewReservationModal({
         checkOutISO,
         nights,
         excludeBookingId: editingBooking?.id,
-        currentBookingRoomId: editingBooking?.roomId,
+        currentBookingRoomId: ownedBookingRoomIds,
       });
       const minRate =
         catRooms.length > 0
@@ -182,6 +211,7 @@ export default function NewReservationModal({
           : catMeta?.basePrice || 0;
       return {
         category: cat,
+        catRooms,
         ...summary,
         minRate,
       };
@@ -195,7 +225,7 @@ export default function NewReservationModal({
     checkOutISO,
     nights,
     editingBooking?.id,
-    editingBooking?.roomId,
+    ownedBookingRoomIds,
   ]);
 
   const selectedCategoryStat = useMemo(
@@ -206,31 +236,74 @@ export default function NewReservationModal({
     [categoryStats, selectedCategory]
   );
 
-  const availableRoomsInCategory = useMemo(
-    () => selectedCategoryStat?.availableUnits || [],
-    [selectedCategoryStat]
-  );
+  const selectedRooms = useMemo(() => {
+    const seen = new Set<string>();
+    const list: RoomUnit[] = [];
+    for (const rid of selectedRoomIds) {
+      if (seen.has(rid)) continue;
+      const room = rooms.find((r) => r.id === rid);
+      if (room) {
+        seen.add(rid);
+        list.push(room);
+      }
+    }
+    return list;
+  }, [selectedRoomIds, rooms]);
 
-  const activeRoom = useMemo(() => {
-    const exact = availableRoomsInCategory.find((r) => r.id === selectedRoomId);
-    return exact || availableRoomsInCategory[0] || null;
-  }, [availableRoomsInCategory, selectedRoomId]);
+  const selectedRoomIssues = useMemo(() => {
+    const map = new Map<string, string>();
+    const todayISO = getTodayISO();
+    for (const room of selectedRooms) {
+      if (room.status === 'Maintenance') {
+        map.set(room.id, 'Under Maintenance');
+        continue;
+      }
+      const overlapsToday = Boolean(checkInISO && checkOutISO && checkInISO <= todayISO && checkOutISO > todayISO);
+      if (
+        overlapsToday &&
+        !ownedBookingRoomIds.includes(room.id) &&
+        (room.status === 'Deep Clean' || room.status === 'Occupied')
+      ) {
+        map.set(room.id, `Marked "${room.status}" today`);
+        continue;
+      }
+      const conflict = getRoomConflict(room, existingBookings, checkInISO, checkOutISO, editingBooking?.id);
+      if (conflict) {
+        map.set(room.id, `Booked by ${conflict.guestName} (${conflict.bookingCode || conflict.id})`);
+      }
+    }
+    return map;
+  }, [selectedRooms, existingBookings, checkInISO, checkOutISO, editingBooking?.id, ownedBookingRoomIds]);
+
+  const toggleRoomSelection = (room: RoomUnit) => {
+    setErrorMsg(null);
+    if (selectedRoomIds.includes(room.id)) {
+      setSelectedRoomIds((prev) => prev.filter((id) => id !== room.id));
+      return;
+    }
+    const available = isRoomAvailableForRange(
+      room,
+      existingBookings,
+      checkInISO,
+      checkOutISO,
+      editingBooking?.id,
+      ownedBookingRoomIds
+    );
+    if (!available) return;
+    setSelectedRoomIds((prev) => (prev.includes(room.id) ? prev : [...prev, room.id]));
+  };
 
   useEffect(() => {
     if (editingBooking || prefillRoom) return;
-    if (selectedCategoryStat && selectedCategoryStat.availableCount > 0) return;
+    if (selectedRoomIds.length > 0) return;
     const firstAvailable = categoryStats.find((c) => c.availableCount > 0);
-    if (firstAvailable && firstAvailable.category !== selectedCategory) {
+    if (firstAvailable) {
       setSelectedCategory(firstAvailable.category);
-      setSelectedRoomId(firstAvailable.availableUnits[0]?.id || '');
+      if (firstAvailable.availableUnits[0]?.id) {
+        setSelectedRoomIds([firstAvailable.availableUnits[0].id]);
+      }
     }
-  }, [
-    editingBooking,
-    prefillRoom,
-    selectedCategoryStat,
-    categoryStats,
-    selectedCategory,
-  ]);
+  }, [editingBooking, prefillRoom, selectedRoomIds.length, categoryStats]);
 
   const matchingGuests = useMemo(() => {
     const q = guestLookup.trim().toLowerCase();
@@ -246,19 +319,85 @@ export default function NewReservationModal({
   }, [existingGuests, guestLookup]);
 
   const folio = useMemo(() => {
-    return calculateBookingFolio({
-      nightlyRate: activeRoom?.ratePerNight || 0,
-      nights: Math.max(1, nights),
-      adults,
-      children,
-      mealPlan,
-      extrasAmount: Number(extrasAmountStr) || 0,
-      discountAmount: Number(discountStr) || 0,
-      isInterstateIGST,
-      gstSettings,
+    const stayNights = Math.max(1, nights);
+    const lowSlab = gstSettings.sacRates.find((s) => s.code === '996311');
+    const highSlab = gstSettings.sacRates.find((s) => s.code === '996312');
+    const lowRate = lowSlab?.gstRate ?? 12;
+    const highRate = highSlab?.gstRate ?? gstSettings.defaultGstRate;
+    const fnbGstRate = gstSettings.fnbGstRate ?? 5;
+
+    const perRoomSubtotals = selectedRooms.map((r) => {
+      const rate = Math.max(0, r.ratePerNight || 0);
+      const gstRate = rate >= 7500 ? highRate : lowRate;
+      const sacCode = rate >= 7500 ? '996312' : '996311';
+      return {
+        room: r,
+        amount: rate * stayNights,
+        gstRate,
+        sacCode,
+      };
     });
+
+    const roomTariffSubtotal = perRoomSubtotals.reduce((s, r) => s + r.amount, 0);
+    const maxRoomRate = selectedRooms.reduce((m, r) => Math.max(m, r.ratePerNight || 0), 0);
+    const roomGstRate = maxRoomRate >= 7500 ? highRate : lowRate;
+    const roomSacCode = maxRoomRate >= 7500 ? '996312' : '996311';
+
+    const baseCapacityAdults = Math.max(2, selectedRooms.length * 2);
+    const extraAdults = Math.max(0, adults - baseCapacityAdults);
+    const extraGuestCharges =
+      extraAdults * 1500 * stayNights + Math.max(0, children) * 800 * stayNights;
+    const mealRate = MEAL_PLAN_RATES_PER_PERSON[mealPlan] || 0;
+    const mealPlanSubtotal = mealRate * Math.max(1, adults) * stayNights;
+    const extrasSubtotal = Math.max(0, Number(extrasAmountStr) || 0);
+
+    const grossPreDiscount =
+      roomTariffSubtotal + extraGuestCharges + mealPlanSubtotal + extrasSubtotal;
+    const discountAmount = Math.min(
+      grossPreDiscount,
+      Math.max(0, Number(discountStr) || 0)
+    );
+    const discountRatio =
+      grossPreDiscount > 0 ? (grossPreDiscount - discountAmount) / grossPreDiscount : 1;
+
+    const roomTaxableSum = perRoomSubtotals.reduce((s, r) => s + r.amount * discountRatio, 0);
+    const extraTaxable = (extraGuestCharges + extrasSubtotal) * discountRatio;
+    const fnbTaxable = mealPlanSubtotal * discountRatio;
+    const taxableSubtotal = Math.round(roomTaxableSum + extraTaxable + fnbTaxable);
+
+    const roomTax =
+      perRoomSubtotals.reduce(
+        (s, r) => s + (r.amount * discountRatio * r.gstRate) / 100,
+        0
+      ) +
+      (extraTaxable * roomGstRate) / 100;
+    const fnbTax = (fnbTaxable * fnbGstRate) / 100;
+    const gstAmount = Math.round(roomTax + fnbTax);
+
+    const useIgst = Boolean(isInterstateIGST && gstSettings.enableInterstateIGST);
+    const cgst = useIgst ? 0 : Math.round(gstAmount / 2);
+    const sgst = useIgst ? 0 : gstAmount - cgst;
+    const igst = useIgst ? gstAmount : 0;
+
+    return {
+      roomTariffSubtotal,
+      extraGuestCharges,
+      mealPlanSubtotal,
+      extrasSubtotal,
+      discountAmount,
+      taxableSubtotal,
+      roomGstRate,
+      roomSacCode,
+      fnbGstRate,
+      gstAmount,
+      cgst,
+      sgst,
+      igst,
+      grandTotal: taxableSubtotal + gstAmount,
+      perRoomSubtotals,
+    };
   }, [
-    activeRoom,
+    selectedRooms,
     nights,
     adults,
     children,
@@ -288,9 +427,18 @@ export default function NewReservationModal({
       setErrorMsg('Check-out date must be at least 1 night after check-in date.');
       return;
     }
-    if (!activeRoom) {
-      setErrorMsg('No available room unit selected for these dates.');
+    if (selectedRooms.length === 0) {
+      setErrorMsg('Please assign at least one physical room or cottage unit.');
       return;
+    }
+    if (selectedRoomIssues.size > 0) {
+      const firstIssue = selectedRoomIssues.entries().next();
+      if (!firstIssue.done) {
+        const [badId, reason] = firstIssue.value as [string, string];
+        const badRoom = selectedRooms.find((r) => r.id === badId);
+        setErrorMsg(`${badRoom?.roomName || 'A selected room'} is unavailable (${reason}). Remove or replace it first.`);
+        return;
+      }
     }
     if (!guestName.trim()) {
       setErrorMsg('Guest full name is required.');
@@ -331,16 +479,14 @@ export default function NewReservationModal({
         }
       }
 
-      const items = [
-        {
-          description: `${activeRoom.roomName} · ${activeRoom.categoryName} (${nights} Nights)`,
-          qty: nights,
-          price: activeRoom.ratePerNight,
-          amount: folio.roomTariffSubtotal,
-          sacCode: folio.roomSacCode,
-          gstRate: folio.roomGstRate,
-        },
-      ];
+      const items = folio.perRoomSubtotals.map((entry) => ({
+        description: `${entry.room.roomName} · ${entry.room.categoryName} (${nights} Nights)`,
+        qty: nights,
+        price: entry.room.ratePerNight,
+        amount: entry.amount,
+        sacCode: entry.sacCode,
+        gstRate: entry.gstRate,
+      }));
       if (folio.extraGuestCharges > 0) {
         items.push({
           description: 'Extra Adult / Child Stay Supplement',
@@ -388,6 +534,11 @@ export default function NewReservationModal({
       const finalAdvance = editingBooking ? existingAdvance : advanceNum;
       const finalBalance = Math.max(0, folio.grandTotal - finalAdvance);
 
+      const allocations = selectedRooms.map(roomToAllocation);
+      const roomSummary = formatBookingRoomSummary(allocations, 80);
+      const categorySummary = formatBookingCategorySummary(allocations, 80);
+      const combinedNightlyRate = selectedRooms.reduce((s, r) => s + (r.ratePerNight || 0), 0);
+
       const newBooking: Booking = {
         ...(editingBooking || {}),
         id: bookingId,
@@ -398,10 +549,12 @@ export default function NewReservationModal({
         guestPhone: guestPhone.trim(),
         guestEmail: guestEmail.trim(),
         guestCity: guestCity.trim() || 'India',
-        roomId: activeRoom.id,
-        roomNumber: activeRoom.roomName,
-        roomType: activeRoom.categoryName,
-        roomCategory: activeRoom.categoryName,
+        roomId: selectedRooms[0].id,
+        roomIds: selectedRooms.map((r) => r.id),
+        roomAllocations: allocations,
+        roomNumber: roomSummary,
+        roomType: categorySummary || selectedRooms[0].categoryName,
+        roomCategory: categorySummary || selectedRooms[0].categoryName,
         startDate: formatShortDate(checkInISO),
         endDate: formatShortDate(checkOutISO),
         checkInDateISO: checkInISO,
@@ -452,7 +605,7 @@ export default function NewReservationModal({
           (selectedExistingGuestId ? 'Repeat Guest' : 'Direct Guest'),
         occasionTag: occasionTag.trim() || undefined,
         totalSpend: editingBooking?.totalSpend ?? finalAdvance,
-        avgDailyRate: activeRoom.ratePerNight,
+        avgDailyRate: combinedNightlyRate,
         notes: [
           conciergeRequest.trim() ||
             internalStaffNote.trim() ||
@@ -461,7 +614,7 @@ export default function NewReservationModal({
         conciergeRequest: conciergeRequest.trim() || undefined,
         housekeepingNote: housekeepingNote.trim() || undefined,
         internalStaffNote: internalStaffNote.trim() || undefined,
-        preferences: [mealPlan, activeRoom.categoryName],
+        preferences: Array.from(new Set([mealPlan, ...allocations.map((a) => a.categoryName)])),
         idProofType,
         idProofNumberMasked: idProofNumber.trim()
           ? `XXXX-${idProofNumber.trim().slice(-4)}`
@@ -488,7 +641,7 @@ export default function NewReservationModal({
         },
       };
 
-      await onSubmitBooking(newBooking, activeRoom, !editingBooking && mode === 'confirmed');
+      await onSubmitBooking(newBooking, selectedRooms, !editingBooking && mode === 'confirmed');
       onClose();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to save reservation.');
@@ -619,9 +772,12 @@ export default function NewReservationModal({
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {categoryStats.map((stat) => {
-                  const unavailable = stat.availableCount === 0;
+                  const unavailable = stat.availableCount === 0 && !stat.catRooms.some((r) => selectedRoomIds.includes(r.id));
                   const active =
                     selectedCategory.trim().toLowerCase() === stat.category.trim().toLowerCase();
+                  const selectedInCatCount = stat.catRooms.filter((r) =>
+                    selectedRoomIds.includes(r.id)
+                  ).length;
                   const badgeClasses =
                     stat.statusType === 'no_units'
                       ? 'bg-slate-100 text-slate-600'
@@ -637,7 +793,6 @@ export default function NewReservationModal({
                       disabled={unavailable}
                       onClick={() => {
                         setSelectedCategory(stat.category);
-                        setSelectedRoomId(stat.availableUnits[0]?.id || '');
                       }}
                       className={`p-3 rounded-xl border text-left transition-all ${
                         unavailable
@@ -657,50 +812,116 @@ export default function NewReservationModal({
                           {stat.badgeLabel}
                         </span>
                       </div>
-                      <p className="text-[11px] font-bold text-[#004B38] mt-1 tabular-nums">
-                        {formatINR(stat.minRate)} / night
-                      </p>
+                      <div className="flex items-center justify-between gap-1 mt-1">
+                        <p className="text-[11px] font-bold text-[#004B38] tabular-nums">
+                          {formatINR(stat.minRate)} / night
+                        </p>
+                        {selectedInCatCount > 0 && (
+                          <span className="text-[10px] font-extrabold text-[#004B38] bg-[#B7F2DC] px-1.5 py-0.5 rounded">
+                            {selectedInCatCount} selected
+                          </span>
+                        )}
+                      </div>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Specific Unit Selector */}
+            {/* Specific Units Multi-Selector */}
             <div>
-              <label className="block text-[11px] font-bold text-[#17221F] mb-1.5 flex items-center gap-1.5">
-                <BedDouble className="w-3.5 h-3.5 text-[#004B38]" />
-                <span>Assign Cottage / Villa Unit</span>
-              </label>
-              {availableRoomsInCategory.length === 0 ? (
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-[11px] font-bold text-[#17221F] flex items-center gap-1.5">
+                  <BedDouble className="w-3.5 h-3.5 text-[#004B38]" />
+                  <span>Assign Cottage / Villa Units ({selectedCategory}) · Multi-room supported</span>
+                </label>
+                <span className="text-[10px] font-bold text-[#004B38]">
+                  {selectedRooms.length} {selectedRooms.length === 1 ? 'room' : 'rooms'} selected
+                </span>
+              </div>
+
+              {(selectedCategoryStat?.catRooms || []).length === 0 ? (
                 <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
                   {nights <= 0
                     ? 'Please select a valid check-out date after check-in.'
-                    : selectedCategoryStat?.statusType === 'no_units'
-                      ? `No physical units have been added under ${selectedCategoryStat.category}. Add room/cottage units in Room Management to accept reservations.`
-                      : selectedCategoryStat?.statusType === 'maintenance'
-                        ? `All units in ${selectedCategoryStat.category} are currently under maintenance. Please choose another category.`
-                        : `All units in ${selectedCategoryStat?.category || selectedCategory} are reserved for these dates. Please choose another category.`}
+                    : `No physical units have been added under ${selectedCategoryStat?.category || selectedCategory}. Add room/cottage units in Room Management to accept reservations.`}
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-2">
-                  {availableRoomsInCategory.map((unit) => {
-                    const isPicked = activeRoom?.id === unit.id;
+                  {(selectedCategoryStat?.catRooms || []).map((unit) => {
+                    const isPicked = selectedRoomIds.includes(unit.id);
+                    const isAvail = isRoomAvailableForRange(
+                      unit,
+                      existingBookings,
+                      checkInISO,
+                      checkOutISO,
+                      editingBooking?.id,
+                      ownedBookingRoomIds
+                    );
+                    const issue = selectedRoomIssues.get(unit.id);
                     return (
                       <button
                         key={unit.id}
                         type="button"
-                        onClick={() => setSelectedRoomId(unit.id)}
-                        className={`px-3 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                        disabled={!isPicked && !isAvail}
+                        onClick={() => toggleRoomSelection(unit)}
+                        className={`px-3 py-2 rounded-xl border text-xs font-bold transition-all ${
                           isPicked
-                            ? 'bg-[#004B38] text-white border-[#004B38]'
-                            : 'bg-[#F7F6F3] text-[#17221F] border-[#E9ECE9] hover:border-[#004B38]'
+                            ? issue
+                              ? 'bg-rose-600 text-white border-rose-600 cursor-pointer'
+                              : 'bg-[#004B38] text-white border-[#004B38] cursor-pointer'
+                            : !isAvail
+                              ? 'bg-slate-100 text-slate-400 border-[#E9ECE9] cursor-not-allowed'
+                              : 'bg-[#F7F6F3] text-[#17221F] border-[#E9ECE9] hover:border-[#004B38] cursor-pointer'
                         }`}
                       >
                         {unit.roomName} · {formatINR(unit.ratePerNight)}/N
+                        {!isPicked && !isAvail ? ` (${unit.status === 'Maintenance' ? 'Maintenance' : 'Booked'})` : ''}
                       </button>
                     );
                   })}
+                </div>
+              )}
+
+              {/* Selected Rooms Summary Bar */}
+              {selectedRooms.length > 0 && (
+                <div className="mt-3 p-3 rounded-xl bg-[#F7F6F3] border border-[#E9ECE9] flex flex-col gap-2">
+                  <div className="flex items-center justify-between text-[11px] font-extrabold text-[#17221F]">
+                    <span>Allocated Rooms ({selectedRooms.length})</span>
+                    <span className="text-[#004B38] tabular-nums">
+                      {formatINR(selectedRooms.reduce((s, r) => s + (r.ratePerNight || 0), 0))}/night combined
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedRooms.map((r) => {
+                      const issue = selectedRoomIssues.get(r.id);
+                      return (
+                        <span
+                          key={r.id}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold ${
+                            issue
+                              ? 'bg-rose-50 border-rose-300 text-rose-800'
+                              : 'bg-white border-[#E9ECE9] text-[#17221F]'
+                          }`}
+                        >
+                          <span>
+                            {r.roomName} ({r.categoryName}) · {formatINR(r.ratePerNight)}/N
+                            {issue ? ` · ${issue}` : ''}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedRoomIds((prev) => prev.filter((id) => id !== r.id))
+                            }
+                            className="text-[#777F7B] hover:text-rose-700 cursor-pointer"
+                            title={`Remove ${r.roomName}`}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
@@ -931,7 +1152,8 @@ export default function NewReservationModal({
             <div className="bg-[#F7F6F3] rounded-xl border border-[#E9ECE9] p-3.5 flex flex-col gap-1.5 text-xs tabular-nums">
               <div className="flex justify-between">
                 <span className="text-[#777F7B]">
-                  Room Tariff ({nights}N × {formatINR(activeRoom?.ratePerNight || 0)})
+                  Room Tariff ({selectedRooms.length}{' '}
+                  {selectedRooms.length === 1 ? 'Room' : 'Rooms'} × {nights}N)
                 </span>
                 <span className="font-bold text-[#17221F]">
                   {formatINR(folio.roomTariffSubtotal)}
@@ -1134,7 +1356,7 @@ export default function NewReservationModal({
             {(!editingBooking || isQuickHoldBooking(editingBooking)) && (
               <button
                 type="button"
-                disabled={submitting || !activeRoom}
+                disabled={submitting || selectedRooms.length === 0 || selectedRoomIssues.size > 0}
                 onClick={() => handleCreateReservation('tentative')}
                 className="px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold cursor-pointer disabled:opacity-50"
               >
@@ -1148,7 +1370,7 @@ export default function NewReservationModal({
 
             <button
               type="button"
-              disabled={submitting || !activeRoom}
+              disabled={submitting || selectedRooms.length === 0 || selectedRoomIssues.size > 0}
               onClick={() => handleCreateReservation('confirmed')}
               className="px-5 py-2.5 rounded-xl bg-[#004B38] hover:bg-[#003D2E] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
             >

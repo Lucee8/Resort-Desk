@@ -23,9 +23,13 @@ import { Booking, RoomCategory, RoomUnit } from '../../types';
 import {
   formatFullDate,
   formatINR,
+  getBookingRoomAllocations,
+  getBookingRoomDisplayLabel,
+  getBookingRoomIds,
   getTodayISO,
   isBookingOccupyingDate,
   isRoomAvailableForRange,
+  isRoomMatch,
   resolveBookingDatesISO,
 } from '../../utils/bookingUtils';
 import MobileFilterModal, {
@@ -92,11 +96,7 @@ export default function MobileBookingsView({
   );
   const pendingBookings = activeBookings.filter((b) => b.bookingStatus === 'Pending');
   const occupiedCount = rooms.filter((r) =>
-    activeBookings.some(
-      (b) =>
-        (b.roomId === r.id || b.roomNumber === r.roomName) &&
-        isBookingOccupyingDate(b, todayISO)
-    )
+    activeBookings.some((b) => isRoomMatch(b, r) && isBookingOccupyingDate(b, todayISO))
   ).length;
   const occupancyPct = rooms.length > 0 ? Math.round((occupiedCount / rooms.length) * 100) : 0;
 
@@ -151,10 +151,20 @@ export default function MobileBookingsView({
       activeBooking.advancePaid ??
       (activeBooking.paymentStatus === 'Paid' ? activeBooking.amount : 0);
     const bal = Math.max(0, activeBooking.balanceDue ?? activeBooking.amount - adv);
+    const activeRoomIds = getBookingRoomIds(activeBooking);
+    const activeAllocations = getBookingRoomAllocations(activeBooking);
     const availableTargetRooms = rooms.filter(
       (r) =>
-        r.id !== activeBooking.roomId &&
-        isRoomAvailableForRange(r, bookings, checkInISO, checkOutISO, activeBooking.id)
+        !activeRoomIds.includes(r.id) &&
+        activeBooking.roomNumber !== r.roomName &&
+        isRoomAvailableForRange(
+          r,
+          bookings,
+          checkInISO,
+          checkOutISO,
+          activeBooking.id,
+          activeRoomIds
+        )
     );
 
     return (
@@ -202,13 +212,15 @@ export default function MobileBookingsView({
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#777F7B]">
                 Stay &amp; Room Allocation
               </span>
-              <button
-                type="button"
-                onClick={() => setShowMoveRoomList((v) => !v)}
-                className="text-xs font-bold text-[#004B38]"
-              >
-                {showMoveRoomList ? 'Close Move' : 'Move Room'}
-              </button>
+              {activeAllocations.length <= 1 && (
+                <button
+                  type="button"
+                  onClick={() => setShowMoveRoomList((v) => !v)}
+                  className="text-xs font-bold text-[#004B38]"
+                >
+                  {showMoveRoomList ? 'Close Move' : 'Move Room'}
+                </button>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div>
@@ -221,10 +233,33 @@ export default function MobileBookingsView({
               </div>
             </div>
             <div className="p-3 rounded-xl bg-[#F7F6F3] border border-[#E9ECE9] text-xs">
-              <p className="font-extrabold text-[#17221F]">
-                {activeBooking.roomNumber} · {activeBooking.roomCategory}
-              </p>
-              <p className="text-[11px] text-[#777F7B] mt-0.5">
+              {activeAllocations.length > 1 ? (
+                <div className="flex flex-col gap-1.5">
+                  <p className="font-extrabold text-[#17221F]">
+                    {activeAllocations.length} Rooms Allocated
+                  </p>
+                  <div className="flex flex-col gap-1">
+                    {activeAllocations.map((alloc, idx) => (
+                      <div
+                        key={alloc.roomId || `${alloc.roomName}-${idx}`}
+                        className="flex items-center justify-between text-[11px] bg-white px-2.5 py-1.5 rounded-lg border border-[#E9ECE9]"
+                      >
+                        <span className="font-bold text-[#17221F]">
+                          {alloc.roomName || alloc.roomNumber} · {alloc.categoryName}
+                        </span>
+                        <span className="font-bold text-[#004B38] tabular-nums">
+                          {formatINR(alloc.ratePerNight)}/N
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="font-extrabold text-[#17221F]">
+                  {activeBooking.roomNumber} · {activeBooking.roomCategory}
+                </p>
+              )}
+              <p className="text-[11px] text-[#777F7B] mt-1">
                 {activeBooking.nights} Nights · {activeBooking.adults || 2} Adults ·{' '}
                 {activeBooking.mealPlan || 'Room Only'}
               </p>
@@ -516,7 +551,7 @@ export default function MobileBookingsView({
                   <div>
                     <p className="text-xs font-extrabold text-[#17221F]">{b.guestName}</p>
                     <p className="text-[11px] text-[#777F7B]">
-                      {b.roomNumber} · {b.arrivalTime || '02:00 PM'}
+                      {getBookingRoomDisplayLabel(b)} · {b.arrivalTime || '02:00 PM'}
                     </p>
                   </div>
                   <span className="px-2.5 py-1 rounded-full bg-[#B7F2DC] text-[#004B38] text-[10px] font-bold">
@@ -590,7 +625,9 @@ export default function MobileBookingsView({
                   <div className="p-3 rounded-xl bg-[#F7F6F3] border border-[#E9ECE9] grid grid-cols-2 gap-2 text-[11px]">
                     <div>
                       <span className="text-[#777F7B] block">Room</span>
-                      <span className="font-bold text-[#17221F]">{b.roomNumber}</span>
+                      <span className="font-bold text-[#17221F]">
+                        {getBookingRoomDisplayLabel(b)}
+                      </span>
                     </div>
                     <div>
                       <span className="text-[#777F7B] block">Stay</span>

@@ -33,12 +33,18 @@ import {
 } from './firestoreBase';
 import {
   diffNights,
+  formatBookingCategorySummary,
+  formatBookingRoomSummary,
   formatFullDate,
   formatShortDate,
+  getBookingRoomAllocations,
+  getBookingRoomIds,
   getTodayISO,
   hasDateOverlap,
+  isRoomMatch,
   resolveBookingDatesISO,
   ROOM_CATEGORIES_META,
+  roomToAllocation,
 } from '../utils/bookingUtils';
 
 export { ROOM_CATEGORIES_META };
@@ -126,23 +132,39 @@ export function subscribeGuests(
 
 
 
-async function collectRoomBookingCandidateRefs(
+function deduplicateRooms(rooms: RoomUnit[]): RoomUnit[] {
+  const seen = new Set<string>();
+  const result: RoomUnit[] = [];
+  for (const r of rooms) {
+    if (!r?.id || seen.has(r.id)) continue;
+    seen.add(r.id);
+    result.push(r);
+  }
+  return result;
+}
+
+async function collectMultiRoomBookingCandidateRefs(
   db: ReturnType<typeof requireDb>,
-  room: RoomUnit
+  rooms: RoomUnit[]
 ) {
-  const [byIdSnap, byNameSnap] = await Promise.all([
+  const uniqueRooms = deduplicateRooms(rooms);
+  const queries = uniqueRooms.flatMap((room) => [
+    getDocs(query(collection(db, 'bookings'), where('roomIds', 'array-contains', room.id))),
     getDocs(query(collection(db, 'bookings'), where('roomId', '==', room.id))),
     getDocs(query(collection(db, 'bookings'), where('roomNumber', '==', room.roomName))),
   ]);
+  const snaps = await Promise.all(queries);
   const map = new Map<string, ReturnType<typeof doc>>();
-  byIdSnap.docs.forEach((d) => map.set(d.id, doc(db, 'bookings', d.id)));
-  byNameSnap.docs.forEach((d) => map.set(d.id, doc(db, 'bookings', d.id)));
+  snaps.forEach((snap) => {
+    snap.docs.forEach((d) => map.set(d.id, doc(db, 'bookings', d.id)));
+  });
   return Array.from(map.values());
 }
 
 export interface QuickBookingInput {
   guestOrNote: string;
-  room: RoomUnit;
+  rooms?: RoomUnit[];
+  room?: RoomUnit;
   checkInISO: string;
   checkOutISO: string;
   createdBy: string;
@@ -159,7 +181,24 @@ export async function createQuickBookingAtomic(input: QuickBookingInput): Promis
     throw new Error('Check-out date must be at least 1 night after check-in date.');
   }
 
-  const candidateDocRefs = await collectRoomBookingCandidateRefs(db, input.room);
+  const allocatedRooms = deduplicateRooms([
+    ...(input.rooms || []),
+    ...(input.room ? [input.room] : []),
+  ]);
+  if (allocatedRooms.length === 0) {
+    throw new Error('Please select at least one physical room to hold.');
+  }
+
+  const allocations = allocatedRooms.map(roomToAllocation);
+  const roomIds = allocatedRooms.map((r) => r.id);
+  const roomSummary = formatBookingRoomSummary(allocations, 80);
+  const categorySummary = formatBookingCategorySummary(allocations, 80);
+  const totalRatePerNight = allocations.reduce((sum, a) => sum + (a.ratePerNight || 0), 0);
+  const uniqueCategories = Array.from(
+    new Set(allocations.map((a) => a.categoryName).filter(Boolean))
+  );
+
+  const candidateDocRefs = await collectMultiRoomBookingCandidateRefs(db, allocatedRooms);
   const nowISO = new Date().toISOString();
   const codeDigits = String(Math.floor(1000 + Math.random() * 9000));
   const actor = input.createdBy.trim() || 'Front Desk';
@@ -180,10 +219,12 @@ export async function createQuickBookingAtomic(input: QuickBookingInput): Promis
     guestEmail: '',
     guestPhone: '',
     guestCity: '',
-    roomId: input.room.id,
-    roomNumber: input.room.roomName,
-    roomType: input.room.categoryName,
-    roomCategory: input.room.categoryName,
+    roomId: allocatedRooms[0].id,
+    roomIds,
+    roomAllocations: allocations,
+    roomNumber: roomSummary,
+    roomType: categorySummary || allocatedRooms[0].categoryName,
+    roomCategory: categorySummary || allocatedRooms[0].categoryName,
     startDate: formatShortDate(input.checkInISO),
     endDate: formatShortDate(input.checkOutISO),
     checkInDateISO: input.checkInISO,
@@ -191,7 +232,7 @@ export async function createQuickBookingAtomic(input: QuickBookingInput): Promis
     arrivalTime: '02:00 PM',
     checkoutTime: '11:00 AM',
     nights,
-    adults: 2,
+    adults: Math.max(2, allocatedRooms.length * 2),
     children: 0,
     mealPlan: 'Room Only',
     source: 'Direct Walk-in / Phone',
@@ -204,11 +245,11 @@ export async function createQuickBookingAtomic(input: QuickBookingInput): Promis
     avatar: initials,
     membership: 'Quick Hold',
     totalSpend: 0,
-    avgDailyRate: input.room.ratePerNight,
+    avgDailyRate: totalRatePerNight,
     notes: [label],
     quickBookingNote: label,
     conciergeRequest: label,
-    preferences: [input.room.categoryName],
+    preferences: uniqueCategories,
     isQuickHold: true,
     detailsPending: true,
     createdBy: actor,
@@ -218,7 +259,11 @@ export async function createQuickBookingAtomic(input: QuickBookingInput): Promis
       {
         timestamp: nowISO,
         actor,
-        summary: `Quick Hold created for ${input.room.roomName} (${input.checkInISO} to ${input.checkOutISO})`,
+        summary: `Quick Hold created for ${
+          allocations.length > 1
+            ? `${allocations.length} rooms (${allocations.map((a) => a.roomName).join(', ')})`
+            : allocations[0].roomName
+        } (${input.checkInISO} to ${input.checkOutISO})`,
       },
     ],
     stayHistory: [],
@@ -234,23 +279,25 @@ export async function createQuickBookingAtomic(input: QuickBookingInput): Promis
   });
 
   await runTransaction(db, async (tx) => {
-    const roomSnap = await tx.get(doc(db, 'rooms', input.room.id));
-    if (!roomSnap.exists()) {
-      throw new Error(`${input.room.roomName} no longer exists in room inventory.`);
-    }
-    const roomData = roomSnap.data() as RoomUnit;
-    if (roomData.status === 'Maintenance') {
-      throw new Error(`${input.room.roomName} is currently under Maintenance and cannot be booked.`);
-    }
     const todayISO = getTodayISO();
-    if (
-      input.checkInISO <= todayISO &&
-      input.checkOutISO > todayISO &&
-      (roomData.status === 'Deep Clean' || roomData.status === 'Occupied')
-    ) {
-      throw new Error(
-        `${input.room.roomName} is currently marked "${roomData.status}" for today and cannot be held for immediate check-in.`
-      );
+    for (const room of allocatedRooms) {
+      const roomSnap = await tx.get(doc(db, 'rooms', room.id));
+      if (!roomSnap.exists()) {
+        throw new Error(`${room.roomName} no longer exists in room inventory.`);
+      }
+      const roomData = roomSnap.data() as RoomUnit;
+      if (roomData.status === 'Maintenance') {
+        throw new Error(`${room.roomName} is currently under Maintenance and cannot be booked.`);
+      }
+      if (
+        input.checkInISO <= todayISO &&
+        input.checkOutISO > todayISO &&
+        (roomData.status === 'Deep Clean' || roomData.status === 'Occupied')
+      ) {
+        throw new Error(
+          `${room.roomName} is currently marked "${roomData.status}" for today and cannot be held for immediate check-in.`
+        );
+      }
     }
 
     for (const refDoc of candidateDocRefs) {
@@ -260,10 +307,12 @@ export async function createQuickBookingAtomic(input: QuickBookingInput): Promis
       if (existing.bookingStatus === 'Cancelled' || existing.bookingStatus === 'Checked-out') {
         continue;
       }
+      const matchedRoom = allocatedRooms.find((r) => isRoomMatch(existing, r));
+      if (!matchedRoom) continue;
       const { checkInISO: bStart, checkOutISO: bEnd } = resolveBookingDatesISO(existing);
       if (hasDateOverlap(input.checkInISO, input.checkOutISO, bStart, bEnd)) {
         throw new Error(
-          `Date conflict: ${input.room.roomName} is already reserved for ${existing.guestName} (${bStart} to ${bEnd}).`
+          `Date conflict: ${matchedRoom.roomName} is already reserved for ${existing.guestName} (${bStart} to ${bEnd}).`
         );
       }
     }
@@ -276,17 +325,29 @@ export async function createQuickBookingAtomic(input: QuickBookingInput): Promis
 
 export async function createReservationAtomic(
   newBooking: Booking,
-  room: RoomUnit
+  roomOrRooms: RoomUnit | RoomUnit[]
 ): Promise<Booking> {
   const db = requireDb();
+  const allocatedRooms = deduplicateRooms(
+    Array.isArray(roomOrRooms) ? roomOrRooms : [roomOrRooms]
+  );
+  if (allocatedRooms.length === 0) {
+    throw new Error('Please assign at least one physical room or cottage unit.');
+  }
+
   const { checkInISO, checkOutISO } = resolveBookingDatesISO(newBooking);
   const nights = diffNights(checkInISO, checkOutISO);
   if (nights <= 0) {
     throw new Error('Check-out date must be at least 1 night after check-in date.');
   }
 
-  // Query active bookings for this room outside transaction to check candidate docs, then verify inside transaction
-  const candidateDocRefs = await collectRoomBookingCandidateRefs(db, room);
+  const allocations = allocatedRooms.map(roomToAllocation);
+  const roomIds = allocatedRooms.map((r) => r.id);
+  const roomSummary = formatBookingRoomSummary(allocations, 80);
+  const categorySummary = formatBookingCategorySummary(allocations, 80);
+
+  // Query active bookings for all selected rooms outside transaction to check candidate docs, then verify inside transaction
+  const candidateDocRefs = await collectMultiRoomBookingCandidateRefs(db, allocatedRooms);
 
   // Look up existing guest by phone/email to avoid duplicates
   const normalizedPhone = newBooking.guestPhone.replace(/\s+/g, '');
@@ -304,33 +365,37 @@ export async function createReservationAtomic(
   const finalBooking: Booking = stripUndefined({
     ...newBooking,
     guestId,
-    roomId: room.id,
-    roomNumber: room.roomName,
-    roomType: room.categoryName,
-    roomCategory: room.categoryName,
+    roomId: allocatedRooms[0].id,
+    roomIds,
+    roomAllocations: allocations,
+    roomNumber: roomSummary,
+    roomType: categorySummary || allocatedRooms[0].categoryName,
+    roomCategory: categorySummary || allocatedRooms[0].categoryName,
     nights,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   });
 
   await runTransaction(db, async (tx) => {
-    const roomSnap = await tx.get(doc(db, 'rooms', room.id));
-    if (!roomSnap.exists()) {
-      throw new Error(`${room.roomName} no longer exists in room inventory.`);
-    }
-    const roomData = roomSnap.data() as RoomUnit;
-    if (roomData.status === 'Maintenance') {
-      throw new Error(`${room.roomName} is currently under Maintenance and cannot be booked.`);
-    }
     const todayISO = getTodayISO();
-    if (
-      checkInISO <= todayISO &&
-      checkOutISO > todayISO &&
-      (roomData.status === 'Deep Clean' || roomData.status === 'Occupied')
-    ) {
-      throw new Error(
-        `${room.roomName} is currently marked "${roomData.status}" for today and cannot be booked for immediate stay.`
-      );
+    for (const room of allocatedRooms) {
+      const roomSnap = await tx.get(doc(db, 'rooms', room.id));
+      if (!roomSnap.exists()) {
+        throw new Error(`${room.roomName} no longer exists in room inventory.`);
+      }
+      const roomData = roomSnap.data() as RoomUnit;
+      if (roomData.status === 'Maintenance') {
+        throw new Error(`${room.roomName} is currently under Maintenance and cannot be booked.`);
+      }
+      if (
+        checkInISO <= todayISO &&
+        checkOutISO > todayISO &&
+        (roomData.status === 'Deep Clean' || roomData.status === 'Occupied')
+      ) {
+        throw new Error(
+          `${room.roomName} is currently marked "${roomData.status}" for today and cannot be booked for immediate stay.`
+        );
+      }
     }
 
     for (const refDoc of candidateDocRefs) {
@@ -340,6 +405,8 @@ export async function createReservationAtomic(
       if (existing.bookingStatus === 'Cancelled' || existing.bookingStatus === 'Checked-out') {
         continue;
       }
+      const matchedRoom = allocatedRooms.find((r) => isRoomMatch(existing, r));
+      if (!matchedRoom) continue;
       const { checkInISO: bStart, checkOutISO: bEnd } = resolveBookingDatesISO(existing);
       const existingPhone = existing.guestPhone?.replace(/\s+/g, '');
       if (
@@ -354,7 +421,7 @@ export async function createReservationAtomic(
       }
       if (hasDateOverlap(checkInISO, checkOutISO, bStart, bEnd)) {
         throw new Error(
-          `Date conflict: ${room.roomName} is already reserved for ${existing.guestName} (${bStart} to ${bEnd}).`
+          `Date conflict: ${matchedRoom.roomName} is already reserved for ${existing.guestName} (${bStart} to ${bEnd}).`
         );
       }
     }
@@ -363,12 +430,16 @@ export async function createReservationAtomic(
     tx.set(doc(db, 'bookings', finalBooking.id), finalBooking);
 
     // Upsert guest CRM record cleanly without duplicating
+    const visitRoomLabel =
+      allocations.length > 1
+        ? `${allocations.length} Rooms (${allocations.map((a) => a.roomName).join(', ')})`
+        : `${allocatedRooms[0].roomName} (${allocatedRooms[0].categoryName})`;
     if (existingGuestDoc) {
       const prevGuest = existingGuestDoc.data() as GuestCRM;
       const updatedVisits = [
         {
           id: `vh-${finalBooking.id}`,
-          roomName: `${room.roomName} (${room.categoryName})`,
+          roomName: visitRoomLabel,
           dateRange: `${finalBooking.startDate} - ${finalBooking.endDate}`,
           nightsCount: nights,
           status: 'Upcoming' as const,
@@ -398,7 +469,7 @@ export async function createReservationAtomic(
         visitHistory: [
           {
             id: `vh-${finalBooking.id}`,
-            roomName: `${room.roomName} (${room.categoryName})`,
+            roomName: visitRoomLabel,
             dateRange: `${finalBooking.startDate} - ${finalBooking.endDate}`,
             nightsCount: nights,
             status: 'Upcoming',
@@ -468,18 +539,30 @@ export async function createReservationAtomic(
 
 export async function editReservationAtomic(
   updatedBooking: Booking,
-  room: RoomUnit,
+  roomOrRooms: RoomUnit | RoomUnit[],
   actorName = 'Front Desk',
   modificationSummary?: string
 ): Promise<Booking> {
   const db = requireDb();
+  const allocatedRooms = deduplicateRooms(
+    Array.isArray(roomOrRooms) ? roomOrRooms : [roomOrRooms]
+  );
+  if (allocatedRooms.length === 0) {
+    throw new Error('Please assign at least one physical room or cottage unit.');
+  }
+
   const { checkInISO, checkOutISO } = resolveBookingDatesISO(updatedBooking);
   const nights = diffNights(checkInISO, checkOutISO);
   if (nights <= 0) {
     throw new Error('Check-out date must be at least 1 night after check-in date.');
   }
 
-  const candidateRefs = await collectRoomBookingCandidateRefs(db, room);
+  const allocations = allocatedRooms.map(roomToAllocation);
+  const roomIds = allocatedRooms.map((r) => r.id);
+  const roomSummary = formatBookingRoomSummary(allocations, 80);
+  const categorySummary = formatBookingCategorySummary(allocations, 80);
+
+  const candidateRefs = await collectMultiRoomBookingCandidateRefs(db, allocatedRooms);
 
   // Look up existing guest by phone/email when phone/email are present
   const normalizedPhone = (updatedBooking.guestPhone || '').replace(/\s+/g, '');
@@ -507,25 +590,28 @@ export async function editReservationAtomic(
     const bookingRef = doc(db, 'bookings', updatedBooking.id);
     const prevBookingSnap = await tx.get(bookingRef);
     const prevBooking = prevBookingSnap.exists() ? (prevBookingSnap.data() as Booking) : undefined;
+    const prevOwnedRoomIds = prevBooking ? getBookingRoomIds(prevBooking) : [];
 
-    const roomSnap = await tx.get(doc(db, 'rooms', room.id));
-    if (!roomSnap.exists()) {
-      throw new Error(`${room.roomName} no longer exists in room inventory.`);
-    }
-    const roomData = roomSnap.data() as RoomUnit;
-    if (roomData.status === 'Maintenance') {
-      throw new Error(`${room.roomName} is currently under Maintenance.`);
-    }
     const todayISO = getTodayISO();
-    if (
-      prevBooking?.roomId !== room.id &&
-      checkInISO <= todayISO &&
-      checkOutISO > todayISO &&
-      (roomData.status === 'Deep Clean' || roomData.status === 'Occupied')
-    ) {
-      throw new Error(
-        `${room.roomName} is currently marked "${roomData.status}" for today.`
-      );
+    for (const room of allocatedRooms) {
+      const roomSnap = await tx.get(doc(db, 'rooms', room.id));
+      if (!roomSnap.exists()) {
+        throw new Error(`${room.roomName} no longer exists in room inventory.`);
+      }
+      const roomData = roomSnap.data() as RoomUnit;
+      if (roomData.status === 'Maintenance') {
+        throw new Error(`${room.roomName} is currently under Maintenance.`);
+      }
+      if (
+        !prevOwnedRoomIds.includes(room.id) &&
+        checkInISO <= todayISO &&
+        checkOutISO > todayISO &&
+        (roomData.status === 'Deep Clean' || roomData.status === 'Occupied')
+      ) {
+        throw new Error(
+          `${room.roomName} is currently marked "${roomData.status}" for today.`
+        );
+      }
     }
 
     for (const refDoc of candidateRefs) {
@@ -536,21 +622,27 @@ export async function editReservationAtomic(
       if (existing.bookingStatus === 'Cancelled' || existing.bookingStatus === 'Checked-out') {
         continue;
       }
+      const matchedRoom = allocatedRooms.find((r) => isRoomMatch(existing, r));
+      if (!matchedRoom) continue;
       const { checkInISO: bStart, checkOutISO: bEnd } = resolveBookingDatesISO(existing);
       if (hasDateOverlap(checkInISO, checkOutISO, bStart, bEnd)) {
         throw new Error(
-          `Date conflict: ${room.roomName} is already booked by ${existing.guestName} (${bStart} to ${bEnd}).`
+          `Date conflict: ${matchedRoom.roomName} is already booked by ${existing.guestName} (${bStart} to ${bEnd}).`
         );
       }
     }
 
     const wasQuickHold = Boolean(prevBooking?.isQuickHold || prevBooking?.detailsPending);
     const prevHistory = prevBooking?.modificationHistory || updatedBooking.modificationHistory || [];
+    const roomsDescription =
+      allocations.length > 1
+        ? `${allocations.length} rooms (${allocations.map((a) => a.roomName).join(', ')})`
+        : allocations[0].roomName;
     const summaryText =
       modificationSummary ||
       (wasQuickHold && !updatedBooking.isQuickHold
-        ? `Quick Hold details completed (${room.roomName}, ${checkInISO} to ${checkOutISO})`
-        : `Reservation updated (${room.roomName}, ${checkInISO} to ${checkOutISO})`);
+        ? `Quick Hold details completed (${roomsDescription}, ${checkInISO} to ${checkOutISO})`
+        : `Reservation updated (${roomsDescription}, ${checkInISO} to ${checkOutISO})`);
 
     const resolvedGuestId =
       existingGuestDoc?.id || updatedBooking.guestId || prevBooking?.guestId || (normalizedPhone.length >= 8 ? `guest-${Date.now()}` : undefined);
@@ -563,10 +655,12 @@ export async function editReservationAtomic(
       createdAt: prevBooking?.createdAt || updatedBooking.createdAt || nowISO,
       createdBy: prevBooking?.createdBy || updatedBooking.createdBy || actorName,
       guestId: resolvedGuestId,
-      roomId: room.id,
-      roomNumber: room.roomName,
-      roomType: room.categoryName,
-      roomCategory: room.categoryName,
+      roomId: allocatedRooms[0].id,
+      roomIds,
+      roomAllocations: allocations,
+      roomNumber: roomSummary,
+      roomType: categorySummary || allocatedRooms[0].categoryName,
+      roomCategory: categorySummary || allocatedRooms[0].categoryName,
       nights,
       updatedAt: nowISO,
       modificationHistory: [
@@ -586,7 +680,10 @@ export async function editReservationAtomic(
     if (resolvedGuestId && normalizedPhone.length >= 8) {
       const visitEntry = {
         id: `vh-${nextBooking.id}`,
-        roomName: `${room.roomName} (${room.categoryName})`,
+        roomName:
+          allocations.length > 1
+            ? `${allocations.length} Rooms (${allocations.map((a) => a.roomName).join(', ')})`
+            : `${allocatedRooms[0].roomName} (${allocatedRooms[0].categoryName})`,
         dateRange: `${nextBooking.startDate} - ${nextBooking.endDate}`,
         nightsCount: nights,
         status: (nextBooking.bookingStatus === 'Checked-in'
@@ -701,8 +798,11 @@ export async function cancelBookingAtomic(booking: Booking): Promise<void> {
         },
       ],
     });
-    if (booking.roomId && booking.bookingStatus === 'Checked-in') {
-      batch.set(doc(db, 'rooms', booking.roomId), { status: 'Available' }, { merge: true });
+    const targetRoomIds = getBookingRoomIds(booking);
+    if (booking.bookingStatus === 'Checked-in') {
+      for (const rid of targetRoomIds) {
+        batch.set(doc(db, 'rooms', rid), { status: 'Available' }, { merge: true });
+      }
     }
     if (booking.invoice?.invoiceNumber) {
       const invoiceDocId = booking.invoice.invoiceNumber.replace(/[^\w-]/g, '_');
@@ -728,6 +828,11 @@ export async function releaseQuickHoldAtomic(
     const db = requireDb();
     const nowISO = new Date().toISOString();
     const batch = writeBatch(db);
+    const allocs = getBookingRoomAllocations(booking);
+    const releasedLabel =
+      allocs.length > 1
+        ? `${allocs.length} rooms (${allocs.map((a) => a.roomName).join(', ')})`
+        : booking.roomNumber;
     batch.update(doc(db, 'bookings', booking.id), {
       bookingStatus: 'Cancelled',
       isQuickHold: false,
@@ -739,12 +844,14 @@ export async function releaseQuickHoldAtomic(
         {
           timestamp: nowISO,
           actor: actorName,
-          summary: `Room ${booking.roomNumber} released from Quick Hold`,
+          summary: `${releasedLabel} released from Quick Hold`,
         },
       ],
     });
-    if (booking.roomId && booking.bookingStatus === 'Checked-in') {
-      batch.set(doc(db, 'rooms', booking.roomId), { status: 'Available' }, { merge: true });
+    if (booking.bookingStatus === 'Checked-in') {
+      for (const rid of getBookingRoomIds(booking)) {
+        batch.set(doc(db, 'rooms', rid), { status: 'Available' }, { merge: true });
+      }
     }
     await batch.commit();
   } catch (error) {
@@ -760,9 +867,9 @@ export async function checkInBookingInFirestore(booking: Booking): Promise<void>
       bookingStatus: 'Checked-in',
       updatedAt: new Date().toISOString(),
     });
-    if (booking.roomId) {
+    for (const rid of getBookingRoomIds(booking)) {
       batch.set(
-        doc(db, 'rooms', booking.roomId),
+        doc(db, 'rooms', rid),
         { status: 'Occupied' },
         { merge: true }
       );
@@ -781,32 +888,50 @@ export async function checkOutBookingInFirestore(booking: Booking): Promise<void
       bookingStatus: 'Checked-out',
       updatedAt: new Date().toISOString(),
     });
-    if (booking.roomId) {
+    const roomIds = getBookingRoomIds(booking);
+    for (const rid of roomIds) {
       batch.set(
-        doc(db, 'rooms', booking.roomId),
+        doc(db, 'rooms', rid),
         { status: 'Deep Clean', maintenanceNote: 'Turnover clean after checkout' },
         { merge: true }
       );
     }
-    // Automatically queue a Housekeeping turnover task upon checkout
-    const hkTask: HousekeepingTask = {
-      id: `hk-co-${booking.id}`,
-      roomNumber: booking.roomNumber,
-      type: booking.roomType || booking.roomCategory || 'Cottage',
-      status: 'Pending',
-      priority: 'High',
-      photoVerified: false,
-      completionTime: 'Not Started',
-      checklist: [
-        { id: 't1', name: 'Strip Bedding & Linen', checked: false },
-        { id: 't2', name: 'Sanitize Bathroom & Fixtures', checked: false },
-        { id: 't3', name: 'Replenish Minibar & Amenities', checked: false },
-        { id: 't4', name: 'Dusting & Surface Polish', checked: false },
-        { id: 't5', name: 'Floor Vacuuming & Mopping', checked: false },
-        { id: 't6', name: 'Quality Photo Verification', checked: false },
-      ],
-    };
-    batch.set(doc(db, 'housekeepingTasks', hkTask.id), stripUndefined(hkTask), { merge: true });
+    // Automatically queue a Housekeeping turnover task per allocated room upon checkout
+    const allocs = getBookingRoomAllocations(booking);
+    const taskTargets =
+      allocs.length > 0
+        ? allocs
+        : [
+            {
+              roomId: booking.roomId || '',
+              roomNumber: booking.roomNumber,
+              roomName: booking.roomNumber,
+              categoryName: booking.roomType || booking.roomCategory || 'Cottage',
+              ratePerNight: booking.avgDailyRate || 0,
+            },
+          ];
+
+    taskTargets.forEach((alloc, idx) => {
+      const hkTask: HousekeepingTask = {
+        id: taskTargets.length > 1 ? `hk-co-${booking.id}-${idx + 1}` : `hk-co-${booking.id}`,
+        roomNumber: alloc.roomName || alloc.roomNumber || booking.roomNumber,
+        type: alloc.categoryName || booking.roomType || booking.roomCategory || 'Cottage',
+        status: 'Pending',
+        priority: 'High',
+        photoVerified: false,
+        completionTime: 'Not Started',
+        checklist: [
+          { id: 't1', name: 'Strip Bedding & Linen', checked: false },
+          { id: 't2', name: 'Sanitize Bathroom & Fixtures', checked: false },
+          { id: 't3', name: 'Replenish Minibar & Amenities', checked: false },
+          { id: 't4', name: 'Dusting & Surface Polish', checked: false },
+          { id: 't5', name: 'Floor Vacuuming & Mopping', checked: false },
+          { id: 't6', name: 'Quality Photo Verification', checked: false },
+        ],
+      };
+      batch.set(doc(db, 'housekeepingTasks', hkTask.id), stripUndefined(hkTask), { merge: true });
+    });
+
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `bookings/${booking.id}`);
@@ -819,10 +944,8 @@ export async function moveBookingRoomAtomic(
 ): Promise<void> {
   const db = requireDb();
   const { checkInISO, checkOutISO } = resolveBookingDatesISO(booking);
-  const targetSnap = await getDocs(
-    query(collection(db, 'bookings'), where('roomId', '==', targetRoom.id))
-  );
-  const candidateRefs = targetSnap.docs.map((d) => doc(db, 'bookings', d.id));
+  const candidateRefs = await collectMultiRoomBookingCandidateRefs(db, [targetRoom]);
+  const targetAllocation = roomToAllocation(targetRoom);
 
   await runTransaction(db, async (tx) => {
     const roomSnap = await tx.get(doc(db, 'rooms', targetRoom.id));
@@ -852,6 +975,7 @@ export async function moveBookingRoomAtomic(
       if (existing.bookingStatus === 'Cancelled' || existing.bookingStatus === 'Checked-out') {
         continue;
       }
+      if (!isRoomMatch(existing, targetRoom)) continue;
       const { checkInISO: bStart, checkOutISO: bEnd } = resolveBookingDatesISO(existing);
       if (hasDateOverlap(checkInISO, checkOutISO, bStart, bEnd)) {
         throw new Error(
@@ -862,6 +986,8 @@ export async function moveBookingRoomAtomic(
 
     tx.update(doc(db, 'bookings', booking.id), {
       roomId: targetRoom.id,
+      roomIds: [targetRoom.id],
+      roomAllocations: [targetAllocation],
       roomNumber: targetRoom.roomName,
       roomType: targetRoom.categoryName,
       roomCategory: targetRoom.categoryName,
@@ -869,8 +995,10 @@ export async function moveBookingRoomAtomic(
     });
 
     if (booking.bookingStatus === 'Checked-in') {
-      if (booking.roomId) {
-        tx.set(doc(db, 'rooms', booking.roomId), { status: 'Deep Clean' }, { merge: true });
+      for (const prevRid of getBookingRoomIds(booking)) {
+        if (prevRid !== targetRoom.id) {
+          tx.set(doc(db, 'rooms', prevRid), { status: 'Deep Clean' }, { merge: true });
+        }
       }
       tx.set(doc(db, 'rooms', targetRoom.id), { status: 'Occupied' }, { merge: true });
     }
