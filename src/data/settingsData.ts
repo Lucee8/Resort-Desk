@@ -23,7 +23,6 @@ import {
   SettingsSearchIndexItem,
   ResortDeskSettings
 } from '../types';
-import { initialStaffMembers } from './staffData';
 
 export const settingsSearchIndex: SettingsSearchIndexItem[] = [
   // GENERAL
@@ -146,7 +145,7 @@ export const settingsSearchIndex: SettingsSearchIndexItem[] = [
 ];
 
 export const initialResortProfile: ResortProfileSettings = {
-  logoUrl: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=150&auto=format&fit=crop&q=80',
+  logoUrl: '',
   propertyName: 'Mykonos Cottage, Tarkarli',
   legalEntityName: 'Mykonos Hospitality LLP, Tarkarli',
   primaryEmail: 'concierge@mykonoscottage.in',
@@ -175,12 +174,8 @@ export const initialStaffRoles: StaffRoleItem[] = [
     roleKey: 'manager',
     badgeType: 'SYSTEM DEFAULT',
     description: 'Full administrative access across all modules. Can manage billing, staff, and view aggregated analytics.',
-    memberCount: 4,
-    membersAvatars: [
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=100&auto=format&fit=crop&q=80'
-    ]
+    memberCount: 0,
+    membersAvatars: []
   },
   {
     id: 'fd',
@@ -188,11 +183,8 @@ export const initialStaffRoles: StaffRoleItem[] = [
     roleKey: 'front_desk',
     badgeType: 'SYSTEM DEFAULT',
     description: 'Front-line reservations, check-in folios, guest CRM profiles, and room key assignment.',
-    memberCount: 16,
-    membersAvatars: [
-      'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&auto=format&fit=crop&q=80',
-      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&auto=format&fit=crop&q=80'
-    ]
+    memberCount: 0,
+    membersAvatars: []
   },
   {
     id: 'hk',
@@ -200,10 +192,8 @@ export const initialStaffRoles: StaffRoleItem[] = [
     roleKey: 'housekeeping',
     badgeType: 'SYSTEM DEFAULT',
     description: 'Room cleaning checklists, turnover timer tracking, maintenance work orders and inventory consumption.',
-    memberCount: 18,
-    membersAvatars: [
-      'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=100&auto=format&fit=crop&q=80'
-    ]
+    memberCount: 0,
+    membersAvatars: []
   },
   {
     id: 'fin',
@@ -211,10 +201,8 @@ export const initialStaffRoles: StaffRoleItem[] = [
     roleKey: 'finance',
     badgeType: 'SYSTEM DEFAULT',
     description: 'GST tax ledgers, Section 34 credit notes, GSTR-1 export, and bank settlement reconciliation.',
-    memberCount: 3,
-    membersAvatars: [
-      'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=100&auto=format&fit=crop&q=80'
-    ]
+    memberCount: 0,
+    membersAvatars: []
   },
   {
     id: 'myra',
@@ -222,10 +210,8 @@ export const initialStaffRoles: StaffRoleItem[] = [
     roleKey: 'myra_agent',
     badgeType: 'SYSTEM DEFAULT',
     description: 'Autonomous WhatsApp guest messaging, tentative booking holds, and instant inquiry responses.',
-    memberCount: 1,
-    membersAvatars: [
-      'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=100&auto=format&fit=crop&q=80'
-    ]
+    memberCount: 0,
+    membersAvatars: []
   }
 ];
 
@@ -304,91 +290,9 @@ export const initialModulePermissions: ModulePermissionRow[] = [
   }
 ];
 
-export const initialStaffSessions: StaffSession[] = [
-  {
-    id: 'sess-01',
-    userName: 'Arjun Rao (You)',
-    userRole: 'General Manager',
-    device: 'MacBook Pro 16" (macOS 15.3)',
-    browser: 'Chrome 128.0',
-    ipAddress: '49.36.128.45',
-    location: 'Malvan, Maharashtra, India',
-    loginTime: 'Active now',
-    isCurrent: true
-  },
-  {
-    id: 'sess-02',
-    userName: 'Priya Sharma',
-    userRole: 'Front Desk Lead',
-    device: 'Dell OptiPlex 7090 (Windows 11)',
-    browser: 'Edge 127.0',
-    ipAddress: '103.87.52.12',
-    location: 'Tarkarli, Malvan, India',
-    loginTime: '28 mins ago',
-    isCurrent: false
-  },
-  {
-    id: 'sess-03',
-    userName: 'Vikram Joshi',
-    userRole: 'Head of Housekeeping',
-    device: 'Samsung Galaxy Tab S9 (Android 14)',
-    browser: 'Chrome Mobile',
-    ipAddress: '103.87.52.19',
-    location: 'Tarkarli, Malvan, India',
-    loginTime: '2 hours ago',
-    isCurrent: false
-  },
-  {
-    id: 'sess-04',
-    userName: 'Aravind S.',
-    userRole: 'Duty Manager',
-    device: 'iPhone 15 Pro (iOS 18)',
-    browser: 'Safari Mobile',
-    ipAddress: '49.36.130.88',
-    location: 'Sindhudurg, Maharashtra, India',
-    loginTime: '4 hours ago',
-    isCurrent: false
-  }
-];
+export const initialStaffSessions: StaffSession[] = [];
 
-export const initialLoginHistory: LoginHistoryItem[] = [
-  {
-    id: 'log-101',
-    userName: 'Arjun Rao',
-    role: 'General Manager',
-    ipAddress: '49.36.128.45',
-    timestamp: 'Today, 08:30 AM',
-    status: 'Success',
-    location: 'Malvan, Maharashtra'
-  },
-  {
-    id: 'log-102',
-    userName: 'Priya Sharma',
-    role: 'Front Desk Lead',
-    ipAddress: '103.87.52.12',
-    timestamp: 'Today, 07:15 AM',
-    status: 'Success',
-    location: 'Tarkarli, Malvan'
-  },
-  {
-    id: 'log-103',
-    userName: 'Finance Accountant',
-    role: 'Finance',
-    ipAddress: '157.34.19.82',
-    timestamp: 'Yesterday, 11:42 PM',
-    status: 'Blocked (2FA)',
-    location: 'Mumbai, MH (Unrecognized Device)'
-  },
-  {
-    id: 'log-104',
-    userName: 'Vikram Joshi',
-    role: 'Housekeeping',
-    ipAddress: '103.87.52.19',
-    timestamp: 'Yesterday, 06:45 AM',
-    status: 'Success',
-    location: 'Tarkarli, Malvan'
-  }
-];
+export const initialLoginHistory: LoginHistoryItem[] = [];
 
 export const initialMyraAISettings: MyraAISettings = {
   enabled: true,
@@ -405,47 +309,14 @@ export const initialMyraAISettings: MyraAISettings = {
   supportedLanguages: ['English', 'Hindi', 'Marathi', 'Konkani', 'Russian'],
   autoAssignRoom: true,
   tentativeHoldHours: 4,
-  monthlyMinutesLimit: 5000,
-  monthlyMinutesUsed: 4200,
-  whatsappMessageLimit: 50000,
-  whatsappMessagesUsed: 12400,
+  monthlyMinutesLimit: 0,
+  monthlyMinutesUsed: 0,
+  whatsappMessageLimit: 0,
+  whatsappMessagesUsed: 0,
   guestMemoryRetentionDays: 365
 };
 
-export const initialKnowledgeBase: KnowledgeBaseItem[] = [
-  {
-    id: 'kb-1',
-    category: 'Transport',
-    question: 'Do you provide airport pickup and drop-off from Sindhudurg (SDW) or Goa Mopa (GOX)?',
-    answer: 'Yes, we provide private chauffeur airport transfers. A sedan is ₹2,200 + 18% GST from Sindhudurg Airport (Chipi SDW - approx 35 mins) and ₹3,500 + 18% GST from Goa Mopa (GOX - approx 90 mins).',
-    lastUpdated: '2 days ago',
-    isPublished: true
-  },
-  {
-    id: 'kb-2',
-    category: 'Policies',
-    question: 'What are the check-in and check-out timings? Is early check-in allowed?',
-    answer: 'Standard check-in is 2:00 PM and check-out is 11:00 AM. Early check-in from 10:00 AM is complimentary subject to room readiness. For guaranteed arrival before 10:00 AM, a 50% day tariff applies.',
-    lastUpdated: '1 week ago',
-    isPublished: true
-  },
-  {
-    id: 'kb-3',
-    category: 'Dining',
-    question: 'What are the breakfast and dining restaurant timings?',
-    answer: 'The Palm Grove multi-cuisine restaurant serves complimentary buffet breakfast from 07:00 AM to 10:30 AM. In-room dining is available 24/7. Coastal Spice seafood specialty restaurant operates 12:30 PM - 03:30 PM & 07:00 PM - 11:00 PM.',
-    lastUpdated: '3 days ago',
-    isPublished: true
-  },
-  {
-    id: 'kb-4',
-    category: 'Amenities',
-    question: 'Is the infinity pool and spa heated? What are the operating hours?',
-    answer: 'Our beachfront infinity pool is temperature-controlled and open daily from 06:00 AM to 08:00 PM. The Maya Ayurvedic & Wellness Spa operates 08:00 AM to 09:00 PM (prior appointment recommended).',
-    lastUpdated: '2 weeks ago',
-    isPublished: true
-  }
-];
+export const initialKnowledgeBase: KnowledgeBaseItem[] = [];
 
 export const initialIntegrations: IntegrationItem[] = [
   {
@@ -454,15 +325,15 @@ export const initialIntegrations: IntegrationItem[] = [
     category: 'Communication',
     description: 'Send automated booking confirmations, digital check-in keys, and AI guest chat concierge.',
     iconType: 'whatsapp',
-    status: 'Connected',
-    statusText: 'Verified & Active (+91 98765 43210)',
-    lastSync: 'Live (Real-time)',
-    accountIdentifier: 'WABA ID: 1092837491029',
+    status: 'Not Connected',
+    statusText: 'Not configured',
+    lastSync: 'Never',
+    accountIdentifier: 'Unlinked',
     configFields: [
-      { key: 'phone', label: 'Registered Business Phone', type: 'text', value: '+91 98765 43210' },
-      { key: 'wabaId', label: 'Meta WABA Account ID', type: 'text', value: '1092837491029' },
-      { key: 'apiToken', label: 'System User Permanent Access Token', type: 'password', value: 'EAAG****************************' },
-      { key: 'aiReplies', label: 'Allow Myra AI to auto-reply to guest chats', type: 'toggle', value: 'true' }
+      { key: 'phone', label: 'Registered Business Phone', type: 'text', value: '' },
+      { key: 'wabaId', label: 'Meta WABA Account ID', type: 'text', value: '' },
+      { key: 'apiToken', label: 'System User Permanent Access Token', type: 'password', value: '' },
+      { key: 'aiReplies', label: 'Allow Myra AI to auto-reply to guest chats', type: 'toggle', value: 'false' }
     ]
   },
   {
@@ -471,13 +342,13 @@ export const initialIntegrations: IntegrationItem[] = [
     category: 'OTAs',
     description: 'Two-way sync for reservations, inventory availability, room rates, and guest messaging.',
     iconType: 'bookingcom',
-    status: 'Connected',
-    statusText: 'Connected & Syncing',
-    lastSync: '2 mins ago',
-    accountIdentifier: 'Hotel ID: 894210',
+    status: 'Not Connected',
+    statusText: 'Not configured',
+    lastSync: 'Never',
+    accountIdentifier: 'Unlinked',
     configFields: [
-      { key: 'hotelId', label: 'Booking.com Property ID', type: 'text', value: '894210' },
-      { key: 'username', label: 'Channel XML Username', type: 'text', value: 'mykonos_tarkarli_channel' },
+      { key: 'hotelId', label: 'Booking.com Property ID', type: 'text', value: '' },
+      { key: 'username', label: 'Channel XML Username', type: 'text', value: '' },
       { key: 'syncFreq', label: 'Sync Frequency', type: 'select', value: 'Real-time Webhook', options: ['Real-time Webhook', 'Every 5 Minutes', 'Every 15 Minutes'] }
     ]
   },
@@ -487,13 +358,13 @@ export const initialIntegrations: IntegrationItem[] = [
     category: 'OTAs',
     description: 'Sync availability calendar, instant booking reservations, and automated guest check-in messages.',
     iconType: 'airbnb',
-    status: 'Connected',
-    statusText: 'Connected & Syncing',
-    lastSync: '5 mins ago',
-    accountIdentifier: 'Host ID: 4829104',
+    status: 'Not Connected',
+    statusText: 'Not configured',
+    lastSync: 'Never',
+    accountIdentifier: 'Unlinked',
     configFields: [
-      { key: 'hostId', label: 'Airbnb Host ID', type: 'text', value: '4829104' },
-      { key: 'icalSync', label: 'Enable iCal & API Bidirectional Sync', type: 'toggle', value: 'true' }
+      { key: 'hostId', label: 'Airbnb Host ID', type: 'text', value: '' },
+      { key: 'icalSync', label: 'Enable iCal & API Bidirectional Sync', type: 'toggle', value: 'false' }
     ]
   },
   {
@@ -502,15 +373,15 @@ export const initialIntegrations: IntegrationItem[] = [
     category: 'Payments',
     description: 'Process domestic & international credit cards, UPI Dynamic QR, Netbanking, and automated refunds.',
     iconType: 'razorpay',
-    status: 'Auth Failed',
-    statusText: 'API keys expired / Secret mismatch',
-    lastSync: '3 hours ago',
-    accountIdentifier: 'Merchant ID: mid_849201948',
+    status: 'Not Connected',
+    statusText: 'Not configured',
+    lastSync: 'Never',
+    accountIdentifier: 'Unlinked',
     configFields: [
-      { key: 'merchantId', label: 'Razorpay Key ID', type: 'text', value: 'rzp_live_9482910482' },
-      { key: 'keySecret', label: 'Razorpay Key Secret', type: 'password', value: '************************' },
-      { key: 'autoCapture', label: 'Auto-capture payments on success', type: 'toggle', value: 'true' },
-      { key: 'upiQr', label: 'Generate dynamic UPI QR on invoices', type: 'toggle', value: 'true' }
+      { key: 'merchantId', label: 'Razorpay Key ID', type: 'text', value: '' },
+      { key: 'keySecret', label: 'Razorpay Key Secret', type: 'password', value: '' },
+      { key: 'autoCapture', label: 'Auto-capture payments on success', type: 'toggle', value: 'false' },
+      { key: 'upiQr', label: 'Generate dynamic UPI QR on invoices', type: 'toggle', value: 'false' }
     ]
   },
   {
@@ -520,12 +391,12 @@ export const initialIntegrations: IntegrationItem[] = [
     description: 'Manage verified reviews, sync resort photos, FAQs, and Google Search & Maps listings.',
     iconType: 'google',
     status: 'Not Connected',
-    statusText: 'Authorization required',
+    statusText: 'Not configured',
     lastSync: 'Never',
     accountIdentifier: 'Unlinked',
     configFields: [
-      { key: 'locationId', label: 'Google Place / Location ID', type: 'text', value: 'ChIJN1t_tDeuEmsRUsoyG83frY4', placeholder: 'Enter Place ID' },
-      { key: 'autoReviewReply', label: 'Auto-draft AI response for 5-star reviews', type: 'toggle', value: 'true' }
+      { key: 'locationId', label: 'Google Place / Location ID', type: 'text', value: '', placeholder: 'Enter Place ID' },
+      { key: 'autoReviewReply', label: 'Auto-draft AI response for 5-star reviews', type: 'toggle', value: 'false' }
     ]
   },
   {
@@ -535,12 +406,12 @@ export const initialIntegrations: IntegrationItem[] = [
     description: 'Export daily revenue sales ledgers, GST tax invoices, and payment vouchers directly to Tally Prime.',
     iconType: 'tally',
     status: 'Not Connected',
-    statusText: 'ODBC Bridge disconnected',
+    statusText: 'Not configured',
     lastSync: 'Never',
-    accountIdentifier: 'Port: 9000',
+    accountIdentifier: 'Unlinked',
     configFields: [
-      { key: 'companyName', label: 'Tally Company Name', type: 'text', value: 'MYKONOS COTTAGE TARKARLI 2026-27' },
-      { key: 'tallyHost', label: 'Tally XML / Server URL', type: 'text', value: 'http://192.168.1.100:9000' }
+      { key: 'companyName', label: 'Tally Company Name', type: 'text', value: '' },
+      { key: 'tallyHost', label: 'Tally XML / Server URL', type: 'text', value: '' }
     ]
   },
   {
@@ -549,12 +420,12 @@ export const initialIntegrations: IntegrationItem[] = [
     category: 'Communication',
     description: 'Sync room turnover schedules, VIP arrival agendas, and banquets to staff Google Calendars.',
     iconType: 'calendar',
-    status: 'Connected',
-    statusText: 'Connected (resortdesk-sync@google.com)',
-    lastSync: '12 mins ago',
-    accountIdentifier: 'resortdesk-sync@google.com',
+    status: 'Not Connected',
+    statusText: 'Not configured',
+    lastSync: 'Never',
+    accountIdentifier: 'Unlinked',
     configFields: [
-      { key: 'calId', label: 'Primary Calendar ID', type: 'text', value: 'concierge@mykonoscottage.in' }
+      { key: 'calId', label: 'Primary Calendar ID', type: 'text', value: '' }
     ]
   },
   {
@@ -563,12 +434,12 @@ export const initialIntegrations: IntegrationItem[] = [
     category: 'Accounting',
     description: 'Live real-time spreadsheet backup of every completed checkout, invoice folio, and guest log.',
     iconType: 'sheets',
-    status: 'Connected',
-    statusText: 'Connected & Streaming rows',
-    lastSync: '1 min ago',
-    accountIdentifier: 'ResortDesk_Mykonos_Master_2026',
+    status: 'Not Connected',
+    statusText: 'Not configured',
+    lastSync: 'Never',
+    accountIdentifier: 'Unlinked',
     configFields: [
-      { key: 'sheetUrl', label: 'Google Spreadsheet URL', type: 'text', value: 'https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZj_mykonos' }
+      { key: 'sheetUrl', label: 'Google Spreadsheet URL', type: 'text', value: '' }
     ]
   },
   {
@@ -578,12 +449,12 @@ export const initialIntegrations: IntegrationItem[] = [
     description: 'Accept international credit cards (USD, EUR, GBP, AUD) with 3D Secure and automatic currency conversion.',
     iconType: 'stripe',
     status: 'Not Connected',
-    statusText: 'Setup required',
+    statusText: 'Not configured',
     lastSync: 'Never',
     accountIdentifier: 'Unlinked',
     configFields: [
-      { key: 'pubKey', label: 'Publishable Key', type: 'text', value: 'pk_live_********************' },
-      { key: 'secretKey', label: 'Secret Key', type: 'password', value: 'sk_live_********************' }
+      { key: 'pubKey', label: 'Publishable Key', type: 'text', value: '' },
+      { key: 'secretKey', label: 'Secret Key', type: 'password', value: '' }
     ]
   },
   {
@@ -592,12 +463,12 @@ export const initialIntegrations: IntegrationItem[] = [
     category: 'Developer',
     description: 'Display interactive arrival routing, tourist landmarks, and beach distance calculators for guests.',
     iconType: 'maps',
-    status: 'Connected',
-    statusText: 'Active (Places & Routes API)',
-    lastSync: 'Live',
-    accountIdentifier: 'API Project: resortdesk-maps-prod',
+    status: 'Not Connected',
+    statusText: 'Not configured',
+    lastSync: 'Never',
+    accountIdentifier: 'Unlinked',
     configFields: [
-      { key: 'apiKey', label: 'Google Maps API Key', type: 'password', value: 'AIzaSy********************' }
+      { key: 'apiKey', label: 'Google Maps API Key', type: 'password', value: '' }
     ]
   }
 ];
@@ -607,7 +478,7 @@ export const initialBillingGSTSettings: BillingGSTSettings = {
   legalBusinessName: 'Mykonos Hospitality LLP, Tarkarli',
   stateCode: '27 (Maharashtra)',
   invoicePrefix: 'MYK-2026/',
-  nextInvoiceNumber: 1042,
+  nextInvoiceNumber: 1,
   fySequence: '2026-27',
   defaultGstRate: 18,
   fnbGstRate: 5,
@@ -622,8 +493,8 @@ export const initialBillingGSTSettings: BillingGSTSettings = {
   enableInterstateIGST: true,
   autoDispatchInvoiceWhatsApp: true,
   autoDispatchInvoiceEmail: true,
-  razorpayMerchantId: 'rzp_live_9482910482',
-  razorpayAutoSettle: true,
+  razorpayMerchantId: '',
+  razorpayAutoSettle: false,
   refundProcessingDays: 3,
   cancellationRetentionGSTRules: true
 };
@@ -709,53 +580,16 @@ export const initialNotificationRules: NotificationRuleItem[] = [
 ];
 
 export const initialWhatsAppConfig: WhatsAppSettingsConfig = {
-  phoneNumber: '+91 98765 43210',
-  wabaId: 'WABA_1092837491029',
-  displayName: 'Mykonos Cottage Tarkarli AI Desk',
-  status: 'Verified & Active',
-  autoBotReplies: true,
+  phoneNumber: '',
+  wabaId: '',
+  displayName: 'Mykonos Cottage Tarkarli Desk',
+  status: 'Disconnected',
+  autoBotReplies: false,
   humanHandoffKeywords: 'human, manager, reception, complaint, emergency, talk to person',
   businessHoursStart: '06:00',
   businessHoursEnd: '23:30',
-  outOfHoursMessage: 'Thank you for contacting Mykonos Cottage, Tarkarli. Our human concierge desk is resting, but Myra AI is online 24/7 to assist with bookings, transfers, and dining orders.',
-  templates: [
-    {
-      id: 'tmpl-1',
-      name: 'booking_confirmation_v2',
-      category: 'UTILITY',
-      language: 'en_US',
-      status: 'APPROVED',
-      bodyText: 'Dear {{1}}, your reservation at Mykonos Cottage, Tarkarli is confirmed! Booking ID: {{2}}. Check-in: {{3}} at 2:00 PM. Tap below for your digital check-in pass.',
-      lastUpdated: 'Aug 12, 2026'
-    },
-    {
-      id: 'tmpl-2',
-      name: 'pre_arrival_concierge',
-      category: 'UTILITY',
-      language: 'en_US',
-      status: 'APPROVED',
-      bodyText: 'Namaste {{1}}! We look forward to welcoming you tomorrow. Would you like to schedule a transfer from Sindhudurg Airport or reserve a table at Coastal Spice?',
-      lastUpdated: 'Aug 04, 2026'
-    },
-    {
-      id: 'tmpl-3',
-      name: 'checkout_tax_invoice',
-      category: 'UTILITY',
-      language: 'en_US',
-      status: 'APPROVED',
-      bodyText: 'Dear {{1}}, thank you for staying with us! Your Tax Invoice #{{2}} for ₹{{3}} has been settled. Tap here to download your official GST invoice PDF.',
-      lastUpdated: 'Jul 28, 2026'
-    },
-    {
-      id: 'tmpl-4',
-      name: 'google_review_request',
-      category: 'MARKETING',
-      language: 'en_US',
-      status: 'APPROVED',
-      bodyText: 'Hi {{1}}, we hope you enjoyed your stay at Mykonos Cottage, Tarkarli! Could you take 30 seconds to share your experience on Google? It means the world to our team: {{2}}',
-      lastUpdated: 'Jul 15, 2026'
-    }
-  ]
+  outOfHoursMessage: 'Thank you for contacting Mykonos Cottage, Tarkarli. Our concierge desk will respond to your message shortly.',
+  templates: []
 };
 
 export const initialBookingRules: BookingRulesSettings = {
@@ -801,159 +635,18 @@ export const initialSecurityPrivacy: SecurityPrivacySettings = {
   enforce2FAForAll: false,
   sessionTimeoutMinutes: 60,
   ipAllowlistEnabled: false,
-  allowedIPs: '49.36.128.*, 103.87.52.*',
+  allowedIPs: '',
   guestPiiRetentionYears: 3,
   anonymizeCheckedOutGuests: false
 };
 
-export const initialAuditLogs: AuditLogRecord[] = [
-  {
-    id: 'aud-901',
-    user: 'Arjun Rao',
-    userRole: 'General Manager',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80',
-    action: 'UPDATE',
-    module: 'Myra AI Engine',
-    summary: 'Updated AI confidence threshold from 70% to 75% and enabled auto-booking engine.',
-    oldValue: 'confidenceThreshold: 70',
-    newValue: 'confidenceThreshold: 75',
-    ipAddress: '49.36.128.45',
-    timestamp: 'Today, 10:45 AM'
-  },
-  {
-    id: 'aud-902',
-    user: 'Priya Sharma',
-    userRole: 'Front Desk Lead',
-    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&auto=format&fit=crop&q=80',
-    action: 'CREATE',
-    module: 'Reservations',
-    summary: 'Created walk-in booking for Amitav Roy in Room 204 (Deluxe Suite).',
-    oldValue: 'None',
-    newValue: 'Booking #OGOA-8942',
-    ipAddress: '103.87.52.12',
-    timestamp: 'Today, 09:30 AM'
-  },
-  {
-    id: 'aud-903',
-    user: 'Finance Lead',
-    userRole: 'Finance',
-    avatar: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=100&auto=format&fit=crop&q=80',
-    action: 'UPDATE',
-    module: 'Billing & GST',
-    summary: 'Modified SAC Code 996311 GST rate mapping to standard 12%.',
-    oldValue: 'gstRate: 18%',
-    newValue: 'gstRate: 12%',
-    ipAddress: '103.87.52.18',
-    timestamp: 'Yesterday, 04:15 PM'
-  },
-  {
-    id: 'aud-904',
-    user: 'System Admin',
-    userRole: 'Security Admin',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
-    action: 'AUTH',
-    module: 'Security & 2FA',
-    summary: 'Enforced mandatory Two-Factor Authentication for all managerial accounts.',
-    oldValue: 'enforce2FAForManagers: false',
-    newValue: 'enforce2FAForManagers: true',
-    ipAddress: '49.36.128.45',
-    timestamp: 'Yesterday, 02:10 PM'
-  },
-  {
-    id: 'aud-905',
-    user: 'Arjun Rao',
-    userRole: 'General Manager',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80',
-    action: 'EXPORT',
-    module: 'Audit & Compliance',
-    summary: 'Exported GSTR-1 monthly tax ledger for July 2026.',
-    oldValue: 'None',
-    newValue: 'Exported GSTR-1_July2026.csv (428 records)',
-    ipAddress: '49.36.128.45',
-    timestamp: 'Aug 14, 2026'
-  }
-];
+export const initialAuditLogs: AuditLogRecord[] = [];
 
-export const initialAPIKeys: APIKeyItem[] = [
-  {
-    id: 'key-1',
-    name: 'Production Website Booking Engine',
-    keyPrefix: 'rd_live_9482...e49a',
-    scopes: ['read:bookings', 'write:bookings', 'read:availability'],
-    createdDate: 'May 10, 2026',
-    lastUsed: '2 mins ago',
-    status: 'Active'
-  },
-  {
-    id: 'key-2',
-    name: 'Zapier WhatsApp & Sheets Bridge',
-    keyPrefix: 'rd_live_3821...bc78',
-    scopes: ['read:guests', 'read:folios', 'write:leads'],
-    createdDate: 'Jun 18, 2026',
-    lastUsed: '15 mins ago',
-    status: 'Active'
-  },
-  {
-    id: 'key-3',
-    name: 'Tally Accounting Sync Connector',
-    keyPrefix: 'rd_live_7712...01aa',
-    scopes: ['read:invoices', 'read:gst', 'write:vouchers'],
-    createdDate: 'Jul 01, 2026',
-    lastUsed: 'Yesterday',
-    status: 'Active'
-  }
-];
+export const initialAPIKeys: APIKeyItem[] = [];
 
-export const initialWebhooks: WebhookItem[] = [
-  {
-    id: 'wh-1',
-    url: 'https://hooks.zapier.com/hooks/catch/948291/mykonos_booking',
-    events: ['booking.created', 'booking.cancelled', 'payment.success'],
-    status: 'Active',
-    secretMasked: 'whsec_9842****************',
-    lastDelivery: '2 mins ago (HTTP 200 OK)',
-    successRate: '99.9%'
-  },
-  {
-    id: 'wh-2',
-    url: 'https://api.mykonoscottage.in/webhooks/myra-escalation',
-    events: ['myra.human_escalation', 'review.negative_alert'],
-    status: 'Active',
-    secretMasked: 'whsec_3810****************',
-    lastDelivery: '1 hour ago (HTTP 200 OK)',
-    successRate: '100%'
-  }
-];
+export const initialWebhooks: WebhookItem[] = [];
 
-export const initialBackupHistory: BackupHistoryItem[] = [
-  {
-    id: 'bk-1',
-    timestamp: 'Today, 02:00 AM IST',
-    size: '48.2 MB',
-    type: 'Automated Daily',
-    status: 'Completed (Verified)',
-    storageLocation: 'Encrypted AWS S3 (Mumbai ap-south-1)',
-    downloadUrl: '#'
-  },
-  {
-    id: 'bk-2',
-    timestamp: 'Yesterday, 02:00 AM IST',
-    size: '47.9 MB',
-    type: 'Automated Daily',
-    status: 'Completed (Verified)',
-    storageLocation: 'Encrypted AWS S3 (Mumbai ap-south-1)',
-    downloadUrl: '#'
-  },
-  {
-    id: 'bk-3',
-    timestamp: 'Aug 15, 2026 11:30 PM',
-    size: '47.5 MB',
-    type: 'Manual Snapshot',
-    status: 'Completed (Verified)',
-    storageLocation: 'Encrypted AWS S3 (Mumbai ap-south-1)',
-    downloadUrl: '#'
-  }
-];
+export const initialBackupHistory: BackupHistoryItem[] = [];
 
 export const initialLocalization: LocalizationSettings = {
   primaryLanguage: 'English (US/UK)',
@@ -1027,7 +720,7 @@ export const initialEmergencyContacts: EmergencyContactItem[] = [
 
 export const initialSettingsData: ResortDeskSettings = {
   profile: initialResortProfile,
-  staff: initialStaffMembers,
+  staff: [],
   staffRoles: initialStaffRoles,
   modulePermissions: initialModulePermissions,
   staffSessions: initialStaffSessions,

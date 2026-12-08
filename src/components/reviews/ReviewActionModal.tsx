@@ -21,37 +21,31 @@ export default function ReviewActionModal({
 }: ReviewActionModalProps) {
   // Maintenance form
   const [roomArea, setRoomArea] = useState(
-    insight?.prefilledData?.roomNumber || review?.roomOrBooking || 'Hillside Cottages #104-108'
+    insight?.prefilledData?.roomNumber || review?.roomOrBooking || ''
   );
   const [maintenanceCategory, setMaintenanceCategory] = useState(
-    insight?.prefilledData?.category || 'Electrical / Wi-Fi Networking'
+    insight?.prefilledData?.category || ''
   );
   const [maintenanceNotes, setMaintenanceNotes] = useState(
-    insight?.description || review?.reviewText || 'Guest reported Wi-Fi outage during working holiday. High priority mesh router upgrade required.'
+    insight?.description || review?.reviewText || ''
   );
 
   // Staff commendation form
   const [staffName, setStaffName] = useState(
-    insight?.prefilledData?.staffName || 'Chef Rajesh & Server Sunita'
+    insight?.prefilledData?.staffName || ''
   );
-  const [bonusAmount, setBonusAmount] = useState('2500');
-  const [commendationMessage, setCommendationMessage] = useState(
-    'Outstanding guest feedback for authentic coastal Malvani thali and attentive dining hospitality.'
-  );
+  const [bonusAmount, setBonusAmount] = useState('');
+  const [commendationMessage, setCommendationMessage] = useState('');
 
   // Recovery voucher form
   const [guestName, setGuestName] = useState(
-    insight?.prefilledData?.guestName || review?.reviewerName || 'Marcus Thorne'
+    insight?.prefilledData?.guestName || review?.reviewerName || ''
   );
   const [guestEmail, setGuestEmail] = useState(
-    insight?.prefilledData?.guestEmail || review?.guestEmail || 'marcus.thorne@enterprise.io'
+    insight?.prefilledData?.guestEmail || review?.guestEmail || ''
   );
-  const [recoveryOffer, setRecoveryOffer] = useState(
-    'Complimentary Luxury Villa Upgrade + 25% Off Next Stay + Private 5G Mesh Router'
-  );
-  const [personalNote, setPersonalNote] = useState(
-    'Dear Guest, Mykonos Cottage Management here. We have taken immediate action to resolve the issue you mentioned and would be honored to host you again in Tarkarli with our compliments.'
-  );
+  const [recoveryOffer, setRecoveryOffer] = useState('');
+  const [personalNote, setPersonalNote] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,6 +112,7 @@ export default function ReviewActionModal({
                   type="text"
                   value={roomArea}
                   onChange={(e) => setRoomArea(e.target.value)}
+                  placeholder="e.g. Cottage 101"
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-700"
                   required
                 />
@@ -129,16 +124,18 @@ export default function ReviewActionModal({
                   type="text"
                   value={maintenanceCategory}
                   onChange={(e) => setMaintenanceCategory(e.target.value)}
+                  placeholder="e.g. Electrical / Wi-Fi"
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-700"
                   required
                 />
               </div>
 
               <div>
-                <label className="font-bold text-slate-900 block mb-1">Issue Description & Telemetry Notes</label>
+                <label className="font-bold text-slate-900 block mb-1">Issue Description & Notes</label>
                 <textarea
                   value={maintenanceNotes}
                   onChange={(e) => setMaintenanceNotes(e.target.value)}
+                  placeholder="Describe the maintenance requirement..."
                   rows={3}
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-700"
                   required
@@ -155,6 +152,7 @@ export default function ReviewActionModal({
                   type="text"
                   value={staffName}
                   onChange={(e) => setStaffName(e.target.value)}
+                  placeholder="Enter staff member name"
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-700"
                   required
                 />
@@ -166,6 +164,7 @@ export default function ReviewActionModal({
                   type="number"
                   value={bonusAmount}
                   onChange={(e) => setBonusAmount(e.target.value)}
+                  placeholder="0"
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-700"
                   required
                 />
@@ -176,6 +175,7 @@ export default function ReviewActionModal({
                 <textarea
                   value={commendationMessage}
                   onChange={(e) => setCommendationMessage(e.target.value)}
+                  placeholder="Enter commendation note..."
                   rows={3}
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-700"
                   required
@@ -193,6 +193,7 @@ export default function ReviewActionModal({
                     type="text"
                     value={guestName}
                     onChange={(e) => setGuestName(e.target.value)}
+                    placeholder="Guest full name"
                     className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-700"
                     required
                   />
@@ -203,6 +204,7 @@ export default function ReviewActionModal({
                     type="email"
                     value={guestEmail}
                     onChange={(e) => setGuestEmail(e.target.value)}
+                    placeholder="guest@example.com"
                     className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-700"
                     required
                   />
@@ -215,6 +217,7 @@ export default function ReviewActionModal({
                   type="text"
                   value={recoveryOffer}
                   onChange={(e) => setRecoveryOffer(e.target.value)}
+                  placeholder="Specify complimentary upgrade or voucher"
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-700"
                   required
                 />
@@ -225,6 +228,7 @@ export default function ReviewActionModal({
                 <textarea
                   value={personalNote}
                   onChange={(e) => setPersonalNote(e.target.value)}
+                  placeholder="Write a personalized note to the guest..."
                   rows={3}
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-700"
                   required
@@ -236,11 +240,13 @@ export default function ReviewActionModal({
           {actionType === 'operations' && (
             <div className="space-y-3">
               <p className="text-slate-600 leading-relaxed">
-                {insight?.description || 'Staggered breakfast slots and additional live live food stations recommended for Saturday & Sunday mornings.'}
+                {insight?.description || 'Review operational details for this recommendation.'}
               </p>
-              <div className="bg-teal-50 border border-teal-200 p-3 rounded-xl text-teal-900 font-semibold">
-                Action: {insight?.suggestedAction}
-              </div>
+              {insight?.suggestedAction && (
+                <div className="bg-teal-50 border border-teal-200 p-3 rounded-xl text-teal-900 font-semibold">
+                  Action: {insight.suggestedAction}
+                </div>
+              )}
             </div>
           )}
 

@@ -10,6 +10,7 @@ import {
   FileSpreadsheet
 } from 'lucide-react';
 import { InventoryItem } from '../../types';
+import { useAuth } from '../../context/AuthContext';
 
 interface InventoryAuditModalProps {
   items: InventoryItem[];
@@ -22,21 +23,25 @@ export default function InventoryAuditModal({
   onClose,
   onApplyReconciliation
 }: InventoryAuditModalProps) {
-  // Initialize counted values with current stock
+  const { user, staffProfile } = useAuth();
+  // Initialize counted values with current live stock
   const [counts, setCounts] = useState<Record<string, { physical: number; reason: string }>>(
     items.reduce((acc, item) => {
-      // simulate variance on first 2 items
-      const variance = item.id === 'inv-1' ? -5 : item.id === 'inv-4' ? -3 : 0;
       acc[item.id] = {
-        physical: Math.max(0, item.currentStock + variance),
-        reason: variance < 0 ? 'Laundry damage / discarded' : 'Accurate match'
+        physical: Math.max(0, item.currentStock),
+        reason: 'Accurate match'
       };
       return acc;
     }, {} as Record<string, { physical: number; reason: string }>)
   );
 
-  const [auditorName, setAuditorName] = useState('Vikram Deshmukh (Operations Manager)');
-  const [auditDate] = useState(new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }));
+  const [auditorName] = useState(
+    staffProfile?.fullName ||
+      user?.displayName ||
+      user?.email?.split('@')[0] ||
+      'Resort Operations'
+  );
+  const [auditDate] = useState(new Date().toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' }));
 
   const handlePhysicalChange = (itemId: string, val: number) => {
     setCounts(prev => ({

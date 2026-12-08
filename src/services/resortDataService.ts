@@ -58,50 +58,10 @@ import {
   stripUndefined,
 } from './firestoreBase';
 import {
-  MYKONOS_ROOM_UNITS,
-  seedMykonosStarterDataset,
-} from './bookingsService';
-import {
-  initialGuestsCRM,
-  initialHousekeeping,
-  initialMaintenanceTickets,
-  initialPredictiveAlerts,
-  initialPropertyAmenities,
-  initialRecentlyResolved,
-  initialTechnicians,
-} from '../data';
-import {
   initialBankSettlement,
-  initialInvoices,
   initialSubscriptionData,
 } from '../data/billingData';
-import {
-  mockInventoryAIInsights,
-  mockInventoryAlerts,
-  mockInventoryItems,
-  mockPurchaseOrders,
-  mockSuppliers,
-} from '../data/inventoryData';
-import {
-  initialAIInsights as initialStaffAIInsights,
-  initialLeaveRequests,
-  initialShiftPlans,
-  initialStaffMembers,
-  initialStaffTasks,
-  initialWeeklyCoverage,
-} from '../data/staffData';
-import {
-  initialGoogleIntegrationConfig,
-  initialReviewAIInsights,
-  initialReviewsList,
-  initialSentimentTopics,
-} from '../data/reviewsData';
-import {
-  initialMessageLogs,
-  initialMyraAIInsights,
-  initialWhatsAppTemplates,
-  initialWorkflows,
-} from '../data/whatsappData';
+import { initialGoogleIntegrationConfig } from '../data/reviewsData';
 import { initialSettingsData } from '../data/settingsData';
 import { PROPERTY_SETTINGS_STORAGE_KEY } from '../utils/bookingUtils';
 
@@ -157,67 +117,7 @@ export async function deleteCollectionDoc(
   }
 }
 
-// ============================================================
-// ROOM CATEGORIES, AMENITIES & CALENDAR BLOCKED DATES
-// ============================================================
 
-export const MYKONOS_ROOM_CATEGORIES: RoomCategory[] = [
-  {
-    id: 'cat-deluxe-sea',
-    name: 'Deluxe Sea Facing',
-    description: 'Coastal verandas overlooking Tarkarli waters with modern Konkan interiors.',
-    activeCount: 3,
-    amenities: ['Sea Facing Veranda', 'Wi-Fi 6', 'Rain Shower', 'Climate Ctrl'],
-    basePrice: 7200,
-    weekendPrice: 8200,
-    peakPrice: 9800,
-    iconType: 'sea-view',
-  },
-  {
-    id: 'cat-beachfront-king',
-    name: 'Beachfront King',
-    description: 'Direct sands access cottage with private sun deck and espresso bar.',
-    activeCount: 1,
-    amenities: ['Direct Beach Deck', 'King Bed', 'Espresso Bar'],
-    basePrice: 8500,
-    weekendPrice: 9600,
-    peakPrice: 11800,
-    iconType: 'sea-view',
-  },
-  {
-    id: 'cat-private-pool-villa',
-    name: 'Private Pool Villa',
-    description: 'Secluded cove villa featuring a private plunge pool and sunset gazebo.',
-    activeCount: 1,
-    amenities: ['Plunge Pool', 'Sunset Gazebo', 'Butler Service'],
-    basePrice: 9500,
-    weekendPrice: 11200,
-    peakPrice: 14500,
-    iconType: 'suite',
-  },
-  {
-    id: 'cat-heritage-suite',
-    name: 'Heritage Family Suite',
-    description: 'Spacious two-bay Malvani teak suite designed for families.',
-    activeCount: 1,
-    amenities: ['2 Sleeping Bays', 'Konkan Teak Decor', 'Veranda'],
-    basePrice: 8800,
-    weekendPrice: 10200,
-    peakPrice: 12800,
-    iconType: 'suite',
-  },
-  {
-    id: 'cat-garden-cocoon',
-    name: 'Garden Cocoon Suite',
-    description: 'Quiet tropical palm grove retreat with outdoor rain shower & hammock.',
-    activeCount: 1,
-    amenities: ['Private Garden Hammock', 'Outdoor Rain Shower'],
-    basePrice: 6200,
-    weekendPrice: 7100,
-    peakPrice: 8900,
-    iconType: 'cottage',
-  },
-];
 
 export function subscribeBlockedDays(
   onData: (days: number[]) => void,
@@ -800,92 +700,102 @@ export async function saveGoogleReviewsConfig(
 }
 
 // ============================================================
-// COMPLETE MYKONOS STARTER DATASET SEEDER (Explicit / Empty DB)
+// OPERATIONAL FIRESTORE RESET (Preserves Auth/RBAC & Core Config)
 // ============================================================
 
-export async function seedAllMykonosCollections(): Promise<void> {
+const OPERATIONAL_COLLECTIONS_TO_CLEAR = [
+  'bookings',
+  'guests',
+  'invoices',
+  'payments',
+  'rooms',
+  'roomCategories',
+  'propertyAmenities',
+  'propertyCalendar',
+  'housekeepingTasks',
+  'maintenanceTickets',
+  'technicians',
+  'predictiveAlerts',
+  'recentlyResolvedMaintenance',
+  'maintenanceVendors',
+  'inventoryItems',
+  'purchaseOrders',
+  'inventorySuppliers',
+  'inventoryAlerts',
+  'inventoryAIInsights',
+  'staffMembers',
+  'staffLeaveRequests',
+  'staffWeeklyCoverage',
+  'staffShiftPlans',
+  'staffTasks',
+  'staffAIInsights',
+  'reviews',
+  'reviewSentimentTopics',
+  'reviewAIInsights',
+  'whatsappWorkflows',
+  'whatsappTemplates',
+  'whatsappInsights',
+  'whatsappLogs',
+  'emailLogs',
+  'notifications',
+] as const;
+
+/**
+ * Deletes all operational/demo documents across deletable collections in Firestore
+ * (leaving staff/, admins/, staffProfiles/, and _health untouched) and resets
+ * delete-protected config documents (settings/resortDesk, billingConfig/*, reviewConfig/google)
+ * to clean, unconfigured property defaults.
+ */
+export async function clearAllOperationalFirestoreData(): Promise<{
+  deletedDocsCount: number;
+  collectionsCleared: number;
+}> {
   const db = requireDb();
-  await seedMykonosStarterDataset();
+  let deletedDocsCount = 0;
+  let collectionsCleared = 0;
 
-  const commits: Promise<void>[] = [];
-  const writeChunked = async <T extends { id: string }>(
-    colName: string,
-    items: T[]
-  ) => {
-    const batch = writeBatch(db);
-    for (const item of items) {
-      batch.set(doc(db, colName, item.id), stripUndefined(item), { merge: true });
+  try {
+    const refsToDelete = [];
+    for (const colName of OPERATIONAL_COLLECTIONS_TO_CLEAR) {
+      const snap = await getDocs(collection(db, colName));
+      if (!snap.empty) {
+        collectionsCleared += 1;
+        snap.docs.forEach((d) => refsToDelete.push(d.ref));
+      }
     }
-    await batch.commit();
-  };
 
-  commits.push(writeChunked('roomCategories', MYKONOS_ROOM_CATEGORIES));
-  commits.push(writeChunked('propertyAmenities', initialPropertyAmenities));
-  commits.push(writeChunked('housekeepingTasks', initialHousekeeping));
-  commits.push(writeChunked('maintenanceTickets', initialMaintenanceTickets));
-  commits.push(writeChunked('technicians', initialTechnicians));
-  commits.push(writeChunked('predictiveAlerts', initialPredictiveAlerts));
-  commits.push(writeChunked('recentlyResolvedMaintenance', initialRecentlyResolved));
-  commits.push(writeChunked('guests', initialGuestsCRM));
-  commits.push(writeChunked('invoices', initialInvoices));
-  commits.push(writeChunked('inventoryItems', mockInventoryItems));
-  commits.push(writeChunked('purchaseOrders', mockPurchaseOrders));
-  commits.push(writeChunked('inventorySuppliers', mockSuppliers));
-  commits.push(writeChunked('inventoryAlerts', mockInventoryAlerts));
-  commits.push(writeChunked('inventoryAIInsights', mockInventoryAIInsights));
-  commits.push(writeChunked('staffMembers', initialStaffMembers));
-  commits.push(writeChunked('staffLeaveRequests', initialLeaveRequests));
-  commits.push(
-    writeChunked(
-      'staffWeeklyCoverage',
-      initialWeeklyCoverage.map((d) => ({ ...d, id: d.day.toLowerCase() }))
-    )
-  );
-  commits.push(writeChunked('staffShiftPlans', initialShiftPlans));
-  commits.push(writeChunked('staffTasks', initialStaffTasks));
-  commits.push(writeChunked('staffAIInsights', initialStaffAIInsights));
-  commits.push(writeChunked('reviews', initialReviewsList));
-  commits.push(
-    writeChunked(
-      'reviewSentimentTopics',
-      initialSentimentTopics.map((t, idx) => ({ ...t, id: `topic-${idx + 1}` }))
-    )
-  );
-  commits.push(writeChunked('reviewAIInsights', initialReviewAIInsights));
-  commits.push(writeChunked('whatsappWorkflows', initialWorkflows));
-  commits.push(writeChunked('whatsappTemplates', initialWhatsAppTemplates));
-  commits.push(writeChunked('whatsappInsights', initialMyraAIInsights));
-  commits.push(writeChunked('whatsappLogs', initialMessageLogs));
+    const CHUNK_SIZE = 400;
+    for (let i = 0; i < refsToDelete.length; i += CHUNK_SIZE) {
+      const chunk = refsToDelete.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      chunk.forEach((docRef) => batch.delete(docRef));
+      await batch.commit();
+      deletedDocsCount += chunk.length;
+    }
 
-  commits.push(
-    setDoc(
-      doc(db, 'billingConfig', 'subscription'),
-      stripUndefined(initialSubscriptionData),
-      { merge: true }
-    )
-  );
-  commits.push(
-    setDoc(
-      doc(db, 'billingConfig', 'bankSettlement'),
-      stripUndefined(initialBankSettlement),
-      { merge: true }
-    )
-  );
-  commits.push(
-    setDoc(
-      doc(db, 'reviewConfig', 'google'),
-      stripUndefined(initialGoogleIntegrationConfig),
-      { merge: true }
-    )
-  );
-  commits.push(saveResortSettings(initialSettingsData));
+    // Overwrite delete-protected config docs with clean non-demo defaults (no merge)
+    await Promise.all([
+      setDoc(doc(db, 'billingConfig', 'subscription'), stripUndefined(initialSubscriptionData)),
+      setDoc(doc(db, 'billingConfig', 'bankSettlement'), stripUndefined(initialBankSettlement)),
+      setDoc(doc(db, 'reviewConfig', 'google'), stripUndefined(initialGoogleIntegrationConfig)),
+      setDoc(doc(db, 'settings', 'resortDesk'), stripUndefined(initialSettingsData)),
+    ]);
 
-  await Promise.all(commits);
+    try {
+      localStorage.removeItem(PROPERTY_SETTINGS_STORAGE_KEY);
+    } catch {
+      // ignore localStorage errors
+    }
+
+    return { deletedDocsCount, collectionsCleared };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'operational_collections_reset');
+  }
 }
 
 /**
  * Checks whether core operational collections exist; if rooms are completely empty
- * and Firestore is writable, callers can inspect before seeding.
+ * and Firestore is writable, callers can inspect.
  */
 export async function checkFirestoreRoomsEmpty(): Promise<boolean> {
   const db = requireDb();

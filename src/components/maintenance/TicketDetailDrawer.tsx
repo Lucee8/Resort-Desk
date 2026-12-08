@@ -403,14 +403,22 @@ export default function TicketDetailDrawer({
             {ticket.assignedTechnicianName ? (
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-3">
-                  <img
-                    src={
-                      ticket.assignedTechnicianAvatar ||
-                      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80'
-                    }
-                    alt={ticket.assignedTechnicianName}
-                    className="w-11 h-11 rounded-full object-cover ring-2 ring-teal-700/20"
-                  />
+                  {ticket.assignedTechnicianAvatar ? (
+                    <img
+                      src={ticket.assignedTechnicianAvatar}
+                      alt={ticket.assignedTechnicianName}
+                      className="w-11 h-11 rounded-full object-cover ring-2 ring-teal-700/20"
+                    />
+                  ) : (
+                    <div className="w-11 h-11 rounded-full bg-teal-900 text-white flex items-center justify-center text-xs font-bold ring-2 ring-teal-700/20">
+                      {ticket.assignedTechnicianName
+                        .split(' ')
+                        .map((n) => n[0])
+                        .join('')
+                        .slice(0, 2)
+                        .toUpperCase()}
+                    </div>
+                  )}
                   <div>
                     <h4 className="text-sm font-bold text-slate-900">
                       {ticket.assignedTechnicianName}

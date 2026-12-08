@@ -17,13 +17,18 @@ export default function ApplyLeaveModal({
   onApplyLeave,
   triggerToast
 }: ApplyLeaveModalProps) {
+  const todayFormatted = new Date().toLocaleDateString('en-IN', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
   const [selectedStaffId, setSelectedStaffId] = useState(staffList[0]?.id || '');
   const [leaveType, setLeaveType] = useState<LeaveType>('Casual Leave');
-  const [startDate, setStartDate] = useState('Aug 27, 2024');
-  const [endDate, setEndDate] = useState('Aug 28, 2024');
-  const [days, setDays] = useState(2);
-  const [reason, setReason] = useState('Family occasion in Ratnagiri');
-  const [coveragePlan, setCoveragePlan] = useState('Rahul Bhosale covering evening shift');
+  const [startDate, setStartDate] = useState(todayFormatted);
+  const [endDate, setEndDate] = useState(todayFormatted);
+  const [days, setDays] = useState(1);
+  const [reason, setReason] = useState('');
+  const [coveragePlan, setCoveragePlan] = useState('');
 
   const selectedStaff = staffList.find(s => s.id === selectedStaffId) || staffList[0];
 
@@ -43,7 +48,7 @@ export default function ApplyLeaveModal({
       days,
       reason,
       status: 'Pending',
-      appliedOn: 'Aug 24, 2024',
+      appliedOn: todayFormatted,
       coveragePlan,
       isUrgent: false
     });
@@ -120,14 +125,14 @@ export default function ApplyLeaveModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="font-bold text-slate-700 block mb-1">Start Date</label>
               <input
                 type="text"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                placeholder="e.g. Aug 27, 2024"
+                placeholder="Start date"
                 className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
               />
             </div>
@@ -138,7 +143,7 @@ export default function ApplyLeaveModal({
                 type="text"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                placeholder="e.g. Aug 28, 2024"
+                placeholder="End date"
                 className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
               />
             </div>
@@ -150,7 +155,7 @@ export default function ApplyLeaveModal({
               rows={2}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="e.g. Attending sister's wedding ceremony in Chiplun"
+              placeholder="Enter reason for leave..."
               className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs"
             />
           </div>
@@ -161,7 +166,7 @@ export default function ApplyLeaveModal({
               type="text"
               value={coveragePlan}
               onChange={(e) => setCoveragePlan(e.target.value)}
-              placeholder="e.g. Assigned Priya Sharma for evening shift"
+              placeholder="Enter covering staff member or shift plan..."
               className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs"
             />
           </div>

@@ -15,7 +15,7 @@ export default function AIScheduleModal({
   onApplySchedule,
   triggerToast
 }: AIScheduleModalProps) {
-  const [targetWeek, setTargetWeek] = useState('Week 35 (Aug 26 - Sep 1)');
+  const [targetWeek, setTargetWeek] = useState('Current Week');
   const [factorOccupancy, setFactorOccupancy] = useState(true);
   const [enforceRestHours, setEnforceRestHours] = useState(true);
   const [balanceWeekendFairness, setBalanceWeekendFairness] = useState(true);
@@ -69,8 +69,8 @@ export default function AIScheduleModal({
                   onChange={(e) => setTargetWeek(e.target.value)}
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
                 >
-                  <option value="Week 35 (Aug 26 - Sep 1)">Week 35 (Aug 26 – Sep 1, 2024)</option>
-                  <option value="Week 36 (Sep 2 - Sep 8)">Week 36 (Sep 2 – Sep 8, 2024)</option>
+                  <option value="Current Week">Current Week</option>
+                  <option value="Next Week">Next Week</option>
                 </select>
               </div>
 
@@ -141,23 +141,23 @@ export default function AIScheduleModal({
               <div className="p-3 bg-emerald-50 rounded-2xl border border-emerald-200 flex items-center gap-3 text-emerald-900">
                 <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
                 <div>
-                  <p className="font-bold">100% Coverage Verified (Zero Gaps)</p>
-                  <p className="text-[11px] text-emerald-800">All 15 staff members scheduled within 48hr weekly legal limits.</p>
+                  <p className="font-bold">Schedule Balanced Across Active Roster</p>
+                  <p className="text-[11px] text-emerald-800">All active staff members scheduled within weekly rest-hour rules.</p>
                 </div>
               </div>
 
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs flex flex-col gap-2">
                 <div className="flex justify-between">
                   <span className="text-slate-500">Front Desk Coverage:</span>
-                  <span className="font-bold text-slate-800">Fully Staffed (3 Morning, 3 Evening, 2 Night)</span>
+                  <span className="font-bold text-slate-800">Balanced across shifts</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Kitchen & F&B:</span>
-                  <span className="font-bold text-slate-800">6 Cooks & Servers during Weekend Banquet</span>
+                  <span className="text-slate-500">Kitchen &amp; Housekeeping:</span>
+                  <span className="font-bold text-slate-800">Peak weekend rotation enabled</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Sneha Patil Leave Coverage:</span>
-                  <span className="font-semibold text-teal-800">Assigned Priya Sharma on Wednesday</span>
+                  <span className="text-slate-500">Leave Conflicts:</span>
+                  <span className="font-semibold text-teal-800">Resolved automatically</span>
                 </div>
               </div>
 

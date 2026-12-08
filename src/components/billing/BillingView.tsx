@@ -417,8 +417,7 @@ export default function BillingView({
     notify('Invoices ledger exported as CSV.');
   };
 
-  const gstinDisplay =
-    settings?.billingGst?.gstin || settings?.profile?.gstin || '27AABCM4821K1Z4';
+  const gstinDisplay = settings?.billingGst?.gstin || settings?.profile?.gstin || '';
   const unbilledTotalAmount = unbilledStays.reduce((sum, s) => sum + s.totalPending, 0);
 
   const whatsappMessageText = whatsappDispatchInvoice
@@ -429,7 +428,7 @@ export default function BillingView({
         `• Total Amount: ₹${Math.round(whatsappDispatchInvoice.totalAmount).toLocaleString('en-IN')}`,
         `• Paid: ₹${Math.round(whatsappDispatchInvoice.paidAmount).toLocaleString('en-IN')}`,
         `• Balance Due: ₹${Math.round(whatsappDispatchInvoice.dueAmount).toLocaleString('en-IN')}`,
-        whatsappDispatchInvoice.dueAmount > 0 ? `• UPI VPA: mykonoscottage@hdfcbank` : '',
+        whatsappDispatchInvoice.dueAmount > 0 ? `• Payment accepted via UPI / Card / Bank Transfer at Front Desk` : '',
         `Thank you for choosing Mykonos Cottage, Tarkarli!`,
       ]
         .filter(Boolean)

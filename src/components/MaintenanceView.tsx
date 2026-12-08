@@ -217,9 +217,7 @@ export default function MaintenanceView({
       title: `${target.title.split('-')[0].trim()} Fixed`,
       roomNumber: target.roomNumber,
       technicianName: target.assignedTechnicianName || operatorName,
-      technicianAvatar:
-        target.assignedTechnicianAvatar ||
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80',
+      technicianAvatar: target.assignedTechnicianAvatar || '',
       completedAgo: `Resolved ${formatShortDate(getTodayISO())}`,
       resolutionTime: target.actualResolutionTime || '35m',
       verificationStatus: 'Verified',
@@ -341,9 +339,7 @@ export default function MaintenanceView({
           title: `${target.title} (Room Unblocked)`,
           roomNumber: target.roomNumber,
           technicianName: target.assignedTechnicianName || operatorName,
-          technicianAvatar:
-            target.assignedTechnicianAvatar ||
-            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80',
+          technicianAvatar: target.assignedTechnicianAvatar || '',
           completedAgo: formatShortDate(getTodayISO()),
           resolutionTime: target.actualResolutionTime || '30m',
           verificationStatus: 'Verified',

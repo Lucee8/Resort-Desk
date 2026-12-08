@@ -496,7 +496,7 @@ export default function StaffAccountsTab({ triggerToast }: StaffAccountsTabProps
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Sneha Sawant"
+                    placeholder="e.g. Staff full name"
                     className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#004B38]"
                   />
                 </div>

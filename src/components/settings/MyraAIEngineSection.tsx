@@ -69,27 +69,18 @@ export default function MyraAIEngineSection({
   const [isTyping, setIsTyping] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
-      id: 'msg-1',
-      sender: 'user',
-      text: 'Hi, I have a booking for next week (Smith family). Do you provide airport pickup from GOX?',
-      time: '10:42 AM'
-    },
-    {
-      id: 'msg-2',
+      id: 'msg-init',
       sender: 'myra',
-      text: `Hello! Yes, we provide private airport transfers from Manohar International Airport, Mopa (GOX). 🚕\n\nA luxury sedan is ₹2,500 + GST one way. Would you like me to add this to your reservation for the Smith family?`,
-      time: '10:43 AM',
-      confidence: 98,
-      intent: 'airport_transfer_inquiry',
-      latency: '240ms'
+      text: 'SYSTEM: Engine initialized with current property context. Type any guest inquiry to test autonomous response behaviors.',
+      time: 'Just now',
+      confidence: 100
     }
   ]);
 
   const quickPrompts = [
-    'Yes, please book it',
-    'What about a larger van?',
     'What are the breakfast timings?',
-    'Can I get late check-out till 2 PM?'
+    'Can I get late check-out till 2 PM?',
+    'Do you provide airport transfers?'
   ];
 
   const handleSendMessage = (userText: string) => {
@@ -487,35 +478,41 @@ export default function MyraAIEngineSection({
 
               {/* KB Cards List */}
               <div className="flex flex-col gap-3">
-                {knowledgeBase
-                  .filter(item => kbCategory === 'All' || item.category === kbCategory)
-                  .map((item) => (
-                    <div key={item.id} className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm hover:border-teal-700/40 transition-all flex flex-col gap-2">
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 bg-teal-50 text-teal-800 text-[10px] font-bold rounded-md border border-teal-100 uppercase">
-                            {item.category}
-                          </span>
-                          <span className="text-[10px] text-slate-400">Updated {item.lastUpdated}</span>
+                {knowledgeBase.filter(item => kbCategory === 'All' || item.category === kbCategory).length === 0 ? (
+                  <div className="bg-white border border-slate-200/80 rounded-2xl p-8 text-center text-xs text-slate-500">
+                    No knowledge base articles yet. Click &ldquo;Add Article&rdquo; to add verified property answers.
+                  </div>
+                ) : (
+                  knowledgeBase
+                    .filter(item => kbCategory === 'All' || item.category === kbCategory)
+                    .map((item) => (
+                      <div key={item.id} className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm hover:border-teal-700/40 transition-all flex flex-col gap-2">
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 bg-teal-50 text-teal-800 text-[10px] font-bold rounded-md border border-teal-100 uppercase">
+                              {item.category}
+                            </span>
+                            <span className="text-[10px] text-slate-400">Updated {item.lastUpdated}</span>
+                          </div>
+                          <button
+                            onClick={() => onDeleteKnowledgeItem(item.id)}
+                            className="text-slate-400 hover:text-rose-600 p-1 rounded cursor-pointer"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
-                        <button
-                          onClick={() => onDeleteKnowledgeItem(item.id)}
-                          className="text-slate-400 hover:text-rose-600 p-1 rounded cursor-pointer"
-                          title="Delete"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
 
-                      <div className="text-xs font-bold text-slate-900 leading-snug">
-                        {item.question}
-                      </div>
+                        <div className="text-xs font-bold text-slate-900 leading-snug">
+                          {item.question}
+                        </div>
 
-                      <p className="text-xs text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100">
-                        {item.answer}
-                      </p>
-                    </div>
-                  ))}
+                        <p className="text-xs text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100">
+                          {item.answer}
+                        </p>
+                      </div>
+                    ))
+                )}
               </div>
             </div>
           )}
@@ -868,12 +865,32 @@ export default function MyraAIEngineSection({
               </button>
             </div>
             <div className="space-y-2 text-[11px] text-slate-300 max-h-72 overflow-y-auto">
-              <p className="text-emerald-400">[SYSTEM]: Loaded 4 Knowledge Base embeddings (FAISS/Gemini)</p>
-              <p>[INTENT]: airport_transfer_inquiry (Confidence: 0.98)</p>
-              <p>[ENTITIES]: Location: GOX (Mopa Airport), Vehicle: Luxury Sedan, Tariff: ₹2,500 + GST</p>
-              <p>[POLICY]: Allowed autonomous quote generation (autoBookingEngine = true)</p>
-              <p>[LATENCY]: Embedding lookup: 42ms | Inference: 198ms | Total: 240ms</p>
-              <p className="text-teal-300">[RESPONSE_DISPATCH]: Generated structured WhatsApp message.</p>
+              <p className="text-emerald-400">
+                [SYSTEM]: Loaded {knowledgeBase.length} Knowledge Base article
+                {knowledgeBase.length === 1 ? '' : 's'}.
+              </p>
+              {(() => {
+                const lastBotMsg = [...messages].reverse().find((m) => m.sender === 'myra' && m.intent);
+                if (!lastBotMsg) {
+                  return (
+                    <p className="text-slate-400">
+                      [SESSION]: No queries simulated in this session yet.
+                    </p>
+                  );
+                }
+                return (
+                  <>
+                    <p>
+                      [INTENT]: {lastBotMsg.intent} (Confidence: {((lastBotMsg.confidence ?? 0) / 100).toFixed(2)})
+                    </p>
+                    <p>
+                      [POLICY]: autoBookingEngine = {String(settings.autoBookingEngine)} | threshold = {settings.confidenceThreshold}%
+                    </p>
+                    <p>[LATENCY]: {lastBotMsg.latency || 'N/A'}</p>
+                    <p className="text-teal-300">[RESPONSE_DISPATCH]: Simulator response generated at {lastBotMsg.time}.</p>
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>

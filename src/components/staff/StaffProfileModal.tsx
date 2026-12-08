@@ -164,7 +164,7 @@ export default function StaffProfileModal({
                   </div>
                   <div className="flex justify-between py-1">
                     <span className="text-slate-500">Emergency Contact</span>
-                    <span className="font-semibold text-slate-800">{staff.emergencyContact || '+91 98230 99999 (Family)'}</span>
+                    <span className="font-semibold text-slate-800">{staff.emergencyContact || 'Not provided'}</span>
                   </div>
                 </div>
 
@@ -219,8 +219,8 @@ export default function StaffProfileModal({
                   <span className="block text-[10px] font-bold text-emerald-700 uppercase">Attendance Rate</span>
                 </div>
                 <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl">
-                  <span className="text-lg font-black text-slate-800">23 / 24</span>
-                  <span className="block text-[10px] font-bold text-slate-500 uppercase">Days Present</span>
+                  <span className="text-lg font-black text-slate-800">{staff.status || '—'}</span>
+                  <span className="block text-[10px] font-bold text-slate-500 uppercase">Current Status</span>
                 </div>
                 <div className="bg-amber-50 border border-amber-100 p-3 rounded-xl">
                   <span className="text-lg font-black text-amber-800">{staff.overtimeHours} hrs</span>
@@ -229,19 +229,17 @@ export default function StaffProfileModal({
               </div>
 
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex flex-col gap-2">
-                <h4 className="font-bold text-xs text-slate-900">Recent Biometric Logs</h4>
-                <div className="flex justify-between py-1.5 border-b border-slate-200 text-[11px]">
-                  <span>Aug 24, 2024 (Today)</span>
-                  <span className="font-mono text-emerald-700 font-semibold">In: 08:58 AM • Out: In Progress</span>
-                </div>
-                <div className="flex justify-between py-1.5 border-b border-slate-200 text-[11px]">
-                  <span>Aug 23, 2024</span>
-                  <span className="font-mono text-slate-700 font-semibold">In: 08:55 AM • Out: 06:05 PM</span>
-                </div>
-                <div className="flex justify-between py-1.5 border-b border-slate-200 text-[11px]">
-                  <span>Aug 22, 2024</span>
-                  <span className="font-mono text-slate-700 font-semibold">In: 08:52 AM • Out: 07:15 PM (+1.2h OT)</span>
-                </div>
+                <h4 className="font-bold text-xs text-slate-900">Shift & Attendance Summary</h4>
+                {staff.todayShift ? (
+                  <div className="flex justify-between py-1.5 text-[11px]">
+                    <span>Scheduled Shift</span>
+                    <span className="font-mono text-emerald-700 font-semibold">{staff.todayShift}</span>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-400 py-2">
+                    No attendance punch logs recorded yet.
+                  </p>
+                )}
               </div>
             </div>
           )}
@@ -249,17 +247,10 @@ export default function StaffProfileModal({
           {/* TAB 3: SHIFTS */}
           {activeTab === 'shifts' && (
             <div className="flex flex-col gap-3">
-              <h4 className="font-bold text-xs text-slate-900">Assigned Shift Schedule (Week 34)</h4>
-              <div className="grid grid-cols-7 gap-2 text-center">
-                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => (
-                  <div key={d} className="p-2.5 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase block">{d}</span>
-                    <span className="text-xs font-black text-slate-800 block mt-1">
-                      {i === 6 ? 'OFF' : '09-18'}
-                    </span>
-                    <span className="text-[9px] text-teal-800 font-medium">Morning</span>
-                  </div>
-                ))}
+              <h4 className="font-bold text-xs text-slate-900">Assigned Shift</h4>
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-600">
+                <span className="font-semibold text-slate-800">Today&apos;s Shift: </span>
+                <span>{staff.todayShift || 'Not assigned'}</span>
               </div>
             </div>
           )}
@@ -272,7 +263,7 @@ export default function StaffProfileModal({
                   <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800">Overall Rating</span>
                   <div className="flex items-center gap-1 text-xl font-black text-amber-900 mt-0.5">
                     <Star className="w-5 h-5 fill-amber-400 text-amber-500" />
-                    <span>{staff.performanceScore.toFixed(2)} / 5.0</span>
+                    <span>{staff.performanceScore > 0 ? `${staff.performanceScore.toFixed(2)} / 5.0` : 'No rating yet'}</span>
                   </div>
                 </div>
                 <div className="text-right">
@@ -283,10 +274,11 @@ export default function StaffProfileModal({
 
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex flex-col gap-2">
                 <h4 className="font-bold text-xs text-slate-900">Guest Review Mentions</h4>
-                <p className="text-xs text-slate-600 italic">
-                  "{staff.name} made our stay unforgettable! Courteous, prompt, and exceptionally warm hospitality."
+                <p className="text-xs text-slate-500">
+                  {staff.guestRating > 0
+                    ? `Average guest rating: ${staff.guestRating.toFixed(1)} / 5.0`
+                    : 'No verified guest review mentions linked to this staff profile yet.'}
                 </p>
-                <span className="text-[10px] text-slate-400 self-end">— Verified Guest, Villa 102</span>
               </div>
             </div>
           )}
@@ -296,7 +288,7 @@ export default function StaffProfileModal({
             <div className="flex flex-col gap-4">
               <div className="bg-teal-50 p-4 rounded-2xl border border-teal-100 flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] font-bold text-teal-800 uppercase">August Net Pay</span>
+                  <span className="text-[10px] font-bold text-teal-800 uppercase">Current Net Pay</span>
                   <p className="text-xl font-black text-teal-950">₹{staff.netPay.toLocaleString('en-IN')}</p>
                 </div>
                 <button
@@ -332,26 +324,10 @@ export default function StaffProfileModal({
           {/* TAB 6: DOCUMENTS */}
           {activeTab === 'documents' && (
             <div className="flex flex-col gap-3">
-              <h4 className="font-bold text-xs text-slate-900">Verified Identity & Compliance Documents</h4>
-              {[
-                { title: 'Aadhaar Card (UIDAI Verified)', date: 'Verified Aug 2023', status: 'Valid' },
-                { title: 'Maharashtra Police Clearance Certificate', date: 'Verified Sep 2023', status: 'Valid' },
-                { title: 'FSSAI Food Hygiene Safety Certificate', date: 'Valid till 2025', status: 'Valid' },
-                { title: 'Resort Employment Agreement', date: 'Signed on Joining', status: 'Signed' }
-              ].map((doc, idx) => (
-                <div key={idx} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <FileText className="w-4 h-4 text-teal-800" />
-                    <div>
-                      <p className="font-bold text-xs text-slate-900">{doc.title}</p>
-                      <p className="text-[10px] text-slate-400">{doc.date}</p>
-                    </div>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-100">
-                    {doc.status}
-                  </span>
-                </div>
-              ))}
+              <h4 className="font-bold text-xs text-slate-900">Identity & Compliance Checklist</h4>
+              <p className="text-xs text-slate-500 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                No uploaded identity or compliance documents attached to this staff profile yet.
+              </p>
             </div>
           )}
         </div>

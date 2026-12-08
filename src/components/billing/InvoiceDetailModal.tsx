@@ -85,8 +85,8 @@ export default function InvoiceDetailModal({
   const address =
     settings?.profile?.registeredAddress ||
     'Tarkarli Beach Road, Malvan, Sindhudurg, Maharashtra - 416606';
-  const gstin = settings?.billingGst?.gstin || settings?.profile?.gstin || '27AABCM4821K1Z4';
-  const pan = settings?.profile?.panNumber || 'AABCM4821K';
+  const gstin = settings?.billingGst?.gstin || settings?.profile?.gstin || 'Not configured';
+  const pan = settings?.profile?.panNumber || 'Not configured';
   const signatoryName = settings?.profile?.legalEntityName || 'Mykonos Cottage Front Desk';
 
   return (
@@ -319,12 +319,12 @@ export default function InvoiceDetailModal({
                     <QrCode className="w-14 h-14 text-teal-900" />
                   </div>
                   <div>
-                    <h5 className="font-bold text-xs text-teal-950">Instant UPI Desk Settlement</h5>
+                    <h5 className="font-bold text-xs text-teal-950">Front Desk UPI Settlement</h5>
                     <p className="text-[11px] text-teal-800/80 mt-0.5">
-                      VPA: <strong>mykonoscottage@hdfcbank</strong>
+                      Scan QR or pay via UPI / Card at Front Desk
                     </p>
                     <span className="text-[10px] text-teal-700 font-semibold bg-teal-100/80 px-2 py-0.5 rounded-md inline-block mt-1">
-                      Amount: ₹{formatINR(invoice.dueAmount)}
+                      Amount Due: ₹{formatINR(invoice.dueAmount)}
                     </span>
                   </div>
                 </div>

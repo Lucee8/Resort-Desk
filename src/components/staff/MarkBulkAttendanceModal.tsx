@@ -89,7 +89,7 @@ export default function MarkBulkAttendanceModal({
             </button>
           </div>
 
-          <span className="text-slate-500 font-medium">15 Staff Profiles</span>
+          <span className="text-slate-500 font-medium">{staffList.length} Staff Profiles</span>
         </div>
 
         {/* List of Staff with 4-choice buttons */}

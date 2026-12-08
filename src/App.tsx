@@ -5,7 +5,6 @@ import {
   Brush,
   X,
   Layers,
-  Database,
   Loader2,
   AlertCircle,
 } from 'lucide-react';
@@ -70,7 +69,7 @@ import {
   saveResortSettings,
   subscribeNotificationsReadState,
   markNotificationsReadInFirestore,
-  seedAllMykonosCollections,
+  clearAllOperationalFirestoreData,
 } from './services/resortDataService';
 
 import {
@@ -149,7 +148,6 @@ export default function App() {
   // Live Firestore states
   const [dataLoading, setDataLoading] = useState<boolean>(true);
   const [firestoreError, setFirestoreError] = useState<string | null>(null);
-  const [seeding, setSeeding] = useState<boolean>(false);
 
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [rooms, setRooms] = useState<RoomUnit[]>([]);
@@ -355,26 +353,20 @@ export default function App() {
     };
   }, [accountStatus, firestoreStatus, canAccessModule]);
 
-  // Seed Mykonos starter dataset on explicit click (Administrator only)
-  const handleSeedStarterDataset = async () => {
-    if (!hasPermission('seed_data')) {
-      triggerToast('Only an Administrator can initialize the starter dataset.');
-      return;
+  // Clear all operational & demo data in Cloud Firestore (Administrator only)
+  const handleClearOperationalDemoData = async () => {
+    if (!isAdministratorRole(role) || !hasPermission('manage_settings')) {
+      const msg = 'Only an Administrator can reset operational Firestore data.';
+      triggerToast(msg);
+      throw new Error(msg);
     }
-    if (!firebaseConfigured) {
-      triggerToast('Configure VITE_FIREBASE_* environment variables and rebuild first.');
-      return;
-    }
-    setSeeding(true);
-    try {
-      await seedAllMykonosCollections();
-      await recheckFirestore();
-      triggerToast('Mykonos Cottage starter dataset initialized in Firestore.');
-    } catch (err: any) {
-      triggerToast(err?.message || 'Unable to initialize starter dataset in Firestore.');
-    } finally {
-      setSeeding(false);
-    }
+    ensureFirestoreWritable();
+    const { deletedDocsCount, collectionsCleared } = await clearAllOperationalFirestoreData();
+    setSettings(initialSettingsData);
+    await recheckFirestore();
+    triggerToast(
+      `Cleared ${deletedDocsCount} operational record${deletedDocsCount === 1 ? '' : 's'} across ${collectionsCleared} collections.`
+    );
   };
 
   // Navigate to module with optional pre-applied filter/search
@@ -848,7 +840,7 @@ export default function App() {
       const updated = targets.map((task) => ({
         ...task,
         status: 'Cleaned' as const,
-        assignedTo: task.assignedTo || staffMembers[0]?.name || 'Ramesh Singh',
+        assignedTo: task.assignedTo || staffMembers[0]?.name || 'Unassigned',
       }));
       await batchUpdateHousekeepingTasks(updated);
       triggerToast(`${updated.length} housekeeping room turnovers marked Cleaned in Firestore.`);
@@ -943,13 +935,6 @@ export default function App() {
       (dep) => dep.guestName.toLowerCase().includes(q) || dep.roomNumber.toLowerCase().includes(q)
     );
   }, [departures, searchQuery]);
-
-  const showEmptyStarterBanner =
-    hasPermission('seed_data') &&
-    firestoreStatus === 'connected' &&
-    !dataLoading &&
-    rooms.length === 0 &&
-    bookings.length === 0;
 
   if (!firebaseConfigured) {
     return (
@@ -1109,37 +1094,6 @@ export default function App() {
                 className="px-3 py-1.5 bg-white border border-rose-200 text-rose-700 text-xs font-bold rounded-lg cursor-pointer"
               >
                 Retry
-              </button>
-            </div>
-          )}
-
-          {showEmptyStarterBanner && (
-            <div className="max-w-7xl mx-auto mb-5 bg-teal-50 border border-teal-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                <Database className="w-5 h-5 text-teal-800 shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-xs font-bold text-teal-950">
-                    Firestore Connected — Mykonos Cottage Database is Currently Empty
-                  </p>
-                  <p className="text-[11px] text-teal-800 mt-0.5">
-                    Initialize the 7 cottages (101–105, Villa 201, Suite 301), sample reservations, housekeeping, maintenance, staff, inventory &amp; settings collections.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={seeding}
-                onClick={() => void handleSeedStarterDataset()}
-                className="px-4 py-2 bg-teal-800 hover:bg-teal-900 disabled:opacity-60 text-white text-xs font-bold rounded-xl shrink-0 flex items-center gap-1.5 cursor-pointer"
-              >
-                {seeding ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Initializing...</span>
-                  </>
-                ) : (
-                  <span>Initialize Starter Data</span>
-                )}
               </button>
             </div>
           )}
@@ -1444,6 +1398,9 @@ export default function App() {
                   await saveResortSettings(nextSettings);
                   setSettings(nextSettings);
                 }}
+                onClearDemoData={
+                  isAdministratorRole(role) ? handleClearOperationalDemoData : undefined
+                }
                 onNavigateToBilling={() => navigateToModule('billing')}
                 triggerToast={triggerToast}
               />
@@ -1457,7 +1414,6 @@ export default function App() {
                 guests={guestsCRM}
                 loading={dataLoading}
                 errorMsg={firestoreError}
-                onSeedStarterData={handleSeedStarterDataset}
                 onNavigateTab={(tab) => navigateToModule(tab)}
                 onOpenMobileDrawer={() => setIsMobileSidebarOpen(true)}
                 triggerToast={triggerToast}

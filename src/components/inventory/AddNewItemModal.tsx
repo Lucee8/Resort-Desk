@@ -23,20 +23,20 @@ export default function AddNewItemModal({
   existingSuppliers
 }: AddNewItemModalProps) {
   const [name, setName] = useState('');
-  const [sku, setSku] = useState('LIN-NW-099');
+  const [sku, setSku] = useState('');
   const [category, setCategory] = useState<InventoryCategory>('Linens');
   const [unit, setUnit] = useState('pieces');
-  const [currentStock, setCurrentStock] = useState<number>(100);
-  const [minStock, setMinStock] = useState<number>(30);
-  const [maxStock, setMaxStock] = useState<number>(200);
-  const [reorderQuantity, setReorderQuantity] = useState<number>(50);
-  const [costPerUnit, setCostPerUnit] = useState<number>(350);
-  const [supplier, setSupplier] = useState(existingSuppliers[0] || 'Oceanic Textiles Ltd.');
-  const [storageLocation, setStorageLocation] = useState('Central Linen Storage');
-  const [warehouseZone, setWarehouseZone] = useState('Zone A (Linens)');
-  const [shelfBin, setShelfBin] = useState('Shelf A2-04');
+  const [currentStock, setCurrentStock] = useState<number>(0);
+  const [minStock, setMinStock] = useState<number>(10);
+  const [maxStock, setMaxStock] = useState<number>(100);
+  const [reorderQuantity, setReorderQuantity] = useState<number>(25);
+  const [costPerUnit, setCostPerUnit] = useState<number>(0);
+  const [supplier, setSupplier] = useState(existingSuppliers[0] || '');
+  const [storageLocation, setStorageLocation] = useState('');
+  const [warehouseZone, setWarehouseZone] = useState('');
+  const [shelfBin, setShelfBin] = useState('');
   const [description, setDescription] = useState('');
-  const [image, setImage] = useState('https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?auto=format&fit=crop&w=400&q=80');
+  const [image, setImage] = useState('');
 
   const categories: InventoryCategory[] = [
     'Linens',
@@ -277,15 +277,20 @@ export default function AddNewItemModal({
                 <label className="text-xs font-semibold text-slate-700 block mb-1">
                   Primary Supplier *
                 </label>
-                <select
+                <input
+                  type="text"
+                  required
+                  list="add-item-suppliers"
                   value={supplier}
                   onChange={(e) => setSupplier(e.target.value)}
-                  className="w-full bg-slate-50 text-xs font-semibold text-slate-800 rounded-xl px-3.5 py-2.5 border border-slate-200 focus:outline-none focus:border-teal-700 cursor-pointer"
-                >
+                  placeholder="Enter supplier name"
+                  className="w-full bg-slate-50 text-xs font-semibold text-slate-800 rounded-xl px-3.5 py-2.5 border border-slate-200 focus:outline-none focus:border-teal-700"
+                />
+                <datalist id="add-item-suppliers">
                   {existingSuppliers.map((s) => (
-                    <option key={s} value={s}>{s}</option>
+                    <option key={s} value={s} />
                   ))}
-                </select>
+                </datalist>
               </div>
 
               <div>

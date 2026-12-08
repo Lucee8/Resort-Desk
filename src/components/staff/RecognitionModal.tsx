@@ -93,7 +93,7 @@ export default function RecognitionModal({
                 onChange={(e) => setBonusAmount(e.target.value)}
                 className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-teal-950"
               />
-              <span className="text-[10px] text-slate-400 mt-0.5 block">Will be credited directly into August payroll payslip.</span>
+              <span className="text-[10px] text-slate-400 mt-0.5 block">Will be credited directly into the current payroll cycle.</span>
             </div>
 
             {/* Custom Citation */}

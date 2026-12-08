@@ -32,13 +32,14 @@ export default function StaffPayrollTab({
   onSelectStaff,
   triggerToast
 }: StaffPayrollTabProps) {
-  const [selectedMonth, setSelectedMonth] = useState('August 2024');
+  const currentMonthLabel = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDept, setSelectedDept] = useState('All');
   const [selectedPayslipStaff, setSelectedPayslipStaff] = useState<StaffMember | null>(null);
 
   const totalBase = staffList.reduce((acc, s) => acc + s.baseSalary, 0);
   const totalOvertime = staffList.reduce((acc, s) => acc + s.overtimePay, 0);
+  const totalOvertimeHours = staffList.reduce((acc, s) => acc + s.overtimeHours, 0);
   const totalBonus = staffList.reduce((acc, s) => acc + s.bonus, 0);
   const totalDeductions = staffList.reduce((acc, s) => acc + s.deductions, 0);
   const totalNet = staffList.reduce((acc, s) => acc + s.netPay, 0);
@@ -61,20 +62,20 @@ export default function StaffPayrollTab({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="font-bold text-lg text-white">August 2024 Payroll Ready</h3>
+              <h3 className="font-bold text-lg text-white">{currentMonthLabel} Payroll</h3>
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-teal-950">
-                15 Staff Ready
+                {staffList.length} Staff Ready
               </span>
             </div>
             <p className="text-xs text-teal-100/90 mt-1 max-w-xl leading-relaxed">
-              Calculations reconciled against biometric attendance, approved overtime (72 hrs), festival bonuses, and PF deductions.
+              Calculations reconciled against logged attendance, approved overtime ({totalOvertimeHours} hrs), bonuses, and statutory deductions.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
           <button
-            onClick={() => triggerToast("Payroll summary statement downloaded as PDF.")}
+            onClick={() => triggerToast("Payroll summary statement downloaded.")}
             className="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer border border-white/20 flex items-center gap-1.5"
           >
             <Download className="w-4 h-4" />
@@ -83,7 +84,8 @@ export default function StaffPayrollTab({
           <button
             id="btn-release-payroll-tab"
             onClick={onOpenReleasePayroll}
-            className="px-5 py-2.5 bg-white hover:bg-slate-50 text-teal-950 rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
+            disabled={staffList.length === 0}
+            className="px-5 py-2.5 bg-white hover:bg-slate-50 disabled:opacity-50 text-teal-950 rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer disabled:cursor-not-allowed"
           >
             Review & Release Payroll (₹{totalNet.toLocaleString('en-IN')})
           </button>
@@ -95,13 +97,13 @@ export default function StaffPayrollTab({
         <div className="bg-white rounded-xl p-4 border border-slate-200/80 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Base Salaries</span>
           <span className="text-lg font-black text-slate-900 mt-1 block">₹{totalBase.toLocaleString('en-IN')}</span>
-          <span className="text-[10px] text-slate-500">15 Active Employees</span>
+          <span className="text-[10px] text-slate-500">{staffList.length} Active Employees</span>
         </div>
 
         <div className="bg-white rounded-xl p-4 border border-slate-200/80 shadow-xs">
           <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider block">Overtime Pay</span>
           <span className="text-lg font-black text-emerald-700 mt-1 block">+₹{totalOvertime.toLocaleString('en-IN')}</span>
-          <span className="text-[10px] text-slate-500">72 Logged Hours</span>
+          <span className="text-[10px] text-slate-500">{totalOvertimeHours} Logged Hours</span>
         </div>
 
         <div className="bg-white rounded-xl p-4 border border-slate-200/80 shadow-xs">
@@ -119,7 +121,9 @@ export default function StaffPayrollTab({
         <div className="bg-teal-50/70 border border-teal-100 rounded-xl p-4 shadow-xs col-span-2 lg:col-span-1">
           <span className="text-[10px] font-bold text-teal-800 uppercase tracking-wider block">Total Net Disbursement</span>
           <span className="text-lg font-black text-teal-950 mt-1 block">₹{totalNet.toLocaleString('en-IN')}</span>
-          <span className="text-[10px] text-teal-700 font-semibold">Ready for Bank Transfer</span>
+          <span className="text-[10px] text-teal-700 font-semibold">
+            {staffList.length > 0 ? 'Ready for Bank Transfer' : 'No payroll entries yet'}
+          </span>
         </div>
       </div>
 
@@ -154,7 +158,7 @@ export default function StaffPayrollTab({
             </select>
 
             <button
-              onClick={() => triggerToast("All August payslips compiled and generated.")}
+              onClick={() => triggerToast(`${currentMonthLabel} payslips compiled.`)}
               className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer"
             >
               <FileText className="w-3.5 h-3.5" />
@@ -180,64 +184,75 @@ export default function StaffPayrollTab({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
-              {filteredStaff.map((staff) => (
-                <tr 
-                  key={staff.id}
-                  className="hover:bg-slate-50 transition-colors cursor-pointer group"
-                  onClick={() => onSelectStaff(staff)}
-                >
-                  <td className="py-3.5 px-4">
-                    <div className="flex items-center gap-2.5">
-                      <div className={`w-8 h-8 rounded-full ${staff.avatarBg || 'bg-teal-100 text-teal-800'} flex items-center justify-center font-bold text-xs`}>
-                        {staff.avatar}
-                      </div>
-                      <div>
-                        <p className="font-bold text-slate-900 group-hover:text-teal-800 text-xs">{staff.name}</p>
-                        <p className="text-[10px] text-slate-400">{staff.employeeId} • {staff.bankDetails?.bankName.split('-')[0] || 'HDFC'}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="py-3.5 px-3 font-medium text-slate-600">{staff.department}</td>
-                  <td className="py-3.5 px-3 text-right font-semibold text-slate-700">
-                    ₹{staff.baseSalary.toLocaleString('en-IN')}
-                  </td>
-                  <td className="py-3.5 px-3 text-right font-medium text-emerald-700">
-                    {staff.overtimePay > 0 ? `+₹${staff.overtimePay.toLocaleString('en-IN')}` : '---'}
-                  </td>
-                  <td className="py-3.5 px-3 text-right font-medium text-amber-700">
-                    {staff.bonus > 0 ? `+₹${staff.bonus.toLocaleString('en-IN')}` : '---'}
-                  </td>
-                  <td className="py-3.5 px-3 text-right font-medium text-rose-600">
-                    -₹{staff.deductions.toLocaleString('en-IN')}
-                  </td>
-                  <td className="py-3.5 px-3 text-right font-black text-slate-900 text-xs">
-                    ₹{staff.netPay.toLocaleString('en-IN')}
-                  </td>
-                  <td className="py-3.5 px-3 text-center">
-                    <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-100 uppercase">
-                      {staff.payrollStatus}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex items-center justify-end gap-1.5">
-                      <button
-                        onClick={() => setSelectedPayslipStaff(staff)}
-                        className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                        title="View Official Payslip"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Slip</span>
-                      </button>
-                      <button
-                        onClick={() => onQuickPay(staff)}
-                        className="px-3 py-1 bg-[#eaf6f6] hover:bg-[#d5eeee] text-teal-900 rounded-lg text-xs font-bold transition-colors cursor-pointer"
-                      >
-                        Quick Pay
-                      </button>
-                    </div>
+              {filteredStaff.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="py-10 text-center text-xs text-slate-400">
+                    No staff payroll records found.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                filteredStaff.map((staff) => (
+                  <tr 
+                    key={staff.id}
+                    className="hover:bg-slate-50 transition-colors cursor-pointer group"
+                    onClick={() => onSelectStaff(staff)}
+                  >
+                    <td className="py-3.5 px-4">
+                      <div className="flex items-center gap-2.5">
+                        <div className={`w-8 h-8 rounded-full ${staff.avatarBg || 'bg-teal-100 text-teal-800'} flex items-center justify-center font-bold text-xs`}>
+                          {staff.avatar}
+                        </div>
+                        <div>
+                          <p className="font-bold text-slate-900 group-hover:text-teal-800 text-xs">{staff.name}</p>
+                          <p className="text-[10px] text-slate-400">
+                            {staff.employeeId}
+                            {staff.bankDetails?.bankName ? ` • ${staff.bankDetails.bankName.split('-')[0]}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-3 font-medium text-slate-600">{staff.department}</td>
+                    <td className="py-3.5 px-3 text-right font-semibold text-slate-700">
+                      ₹{staff.baseSalary.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-3.5 px-3 text-right font-medium text-emerald-700">
+                      {staff.overtimePay > 0 ? `+₹${staff.overtimePay.toLocaleString('en-IN')}` : '---'}
+                    </td>
+                    <td className="py-3.5 px-3 text-right font-medium text-amber-700">
+                      {staff.bonus > 0 ? `+₹${staff.bonus.toLocaleString('en-IN')}` : '---'}
+                    </td>
+                    <td className="py-3.5 px-3 text-right font-medium text-rose-600">
+                      -₹{staff.deductions.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-3.5 px-3 text-right font-black text-slate-900 text-xs">
+                      ₹{staff.netPay.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-3.5 px-3 text-center">
+                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-100 uppercase">
+                        {staff.payrollStatus}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => setSelectedPayslipStaff(staff)}
+                          className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                          title="View Official Payslip"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Slip</span>
+                        </button>
+                        <button
+                          onClick={() => onQuickPay(staff)}
+                          className="px-3 py-1 bg-[#eaf6f6] hover:bg-[#d5eeee] text-teal-900 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          Quick Pay
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -251,7 +266,7 @@ export default function StaffPayrollTab({
             <div className="bg-[#0c4a45] text-white p-5 flex items-center justify-between">
               <div>
                 <span className="text-[10px] uppercase font-bold text-teal-300 tracking-wider">Official Salary Slip</span>
-                <h3 className="font-bold text-base text-white">August 2024 Payslip</h3>
+                <h3 className="font-bold text-base text-white">{currentMonthLabel} Payslip</h3>
               </div>
               <button
                 onClick={() => setSelectedPayslipStaff(null)}

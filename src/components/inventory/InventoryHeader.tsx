@@ -111,30 +111,19 @@ export default function InventoryHeader({
                   </span>
                 </div>
                 <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto text-xs py-1">
-                  <div className="py-2.5 flex items-start gap-2.5">
-                    <span className="w-2 h-2 rounded-full bg-rose-500 mt-1.5 shrink-0" />
-                    <div>
-                      <p className="font-semibold text-slate-800">Critical Stock: Surface Disinfectant</p>
-                      <p className="text-[11px] text-slate-500">Only 2 cans remaining in Chemical Bunker.</p>
-                      <span className="text-[10px] text-slate-400">2 hours ago</span>
+                  {alertCount > 0 ? (
+                    <div className="py-3 flex items-start gap-2.5">
+                      <span className="w-2 h-2 rounded-full bg-amber-500 mt-1.5 shrink-0" />
+                      <div>
+                        <p className="font-semibold text-slate-800">{alertCount} Stock Alert{alertCount === 1 ? '' : 's'} Active</p>
+                        <p className="text-[11px] text-slate-500">Review items at or below minimum safety stock levels.</p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="py-2.5 flex items-start gap-2.5">
-                    <span className="w-2 h-2 rounded-full bg-amber-500 mt-1.5 shrink-0" />
-                    <div>
-                      <p className="font-semibold text-slate-800">Low Stock: Premium Hand Wash</p>
-                      <p className="text-[11px] text-slate-500">12 liters left (Min: 25L). Reorder recommended.</p>
-                      <span className="text-[10px] text-slate-400">4 hours ago</span>
+                  ) : (
+                    <div className="py-4 text-center text-[11px] text-slate-400">
+                      All inventory stock levels are healthy.
                     </div>
-                  </div>
-                  <div className="py-2.5 flex items-start gap-2.5">
-                    <span className="w-2 h-2 rounded-full bg-teal-500 mt-1.5 shrink-0" />
-                    <div>
-                      <p className="font-semibold text-slate-800">Delivery Received: PO-2023-118</p>
-                      <p className="text-[11px] text-slate-500">80 luxury towels from Oceanic Textiles received.</p>
-                      <span className="text-[10px] text-slate-400">Oct 18</span>
-                    </div>
-                  </div>
+                  )}
                 </div>
                 <button
                   onClick={() => {
@@ -166,11 +155,9 @@ export default function InventoryHeader({
               onClick={() => setShowRoleDropdown(!showRoleDropdown)}
               className="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-full hover:bg-slate-100 border border-slate-200/80 transition-all cursor-pointer"
             >
-              <img
-                src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=120&q=80"
-                alt="User Avatar"
-                className="w-7 h-7 rounded-full object-cover ring-1 ring-teal-700/30"
-              />
+              <div className="w-7 h-7 rounded-full bg-teal-900 text-white flex items-center justify-center text-[11px] font-bold ring-1 ring-teal-700/30">
+                {userRole.charAt(0).toUpperCase()}
+              </div>
               <div className="text-left hidden sm:block">
                 <span className="text-xs font-bold text-slate-800 block leading-tight">
                   {userRole}

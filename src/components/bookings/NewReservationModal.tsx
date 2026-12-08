@@ -716,7 +716,7 @@ export default function NewReservationModal({
                   required
                   value={guestName}
                   onChange={(e) => setGuestName(e.target.value)}
-                  placeholder="e.g. Siddharth Mehta"
+                  placeholder="e.g. Guest full name"
                   className="w-full px-3 py-2 rounded-xl border border-[#E9ECE9] bg-[#F7F6F3]/60 text-xs font-semibold text-[#17221F] focus:outline-none focus:border-[#004B38]"
                 />
               </div>

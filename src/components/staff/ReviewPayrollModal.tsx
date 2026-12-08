@@ -28,12 +28,14 @@ export default function ReviewPayrollModal({
   onConfirmRelease,
   triggerToast
 }: ReviewPayrollModalProps) {
-  const [managerPin, setManagerPin] = useState('8892');
+  const currentMonthLabel = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const [managerPin, setManagerPin] = useState('');
   const [isAuthorizing, setIsAuthorizing] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
   const totalBase = staffList.reduce((acc, s) => acc + s.baseSalary, 0);
   const totalOvertime = staffList.reduce((acc, s) => acc + s.overtimePay, 0);
+  const totalOvertimeHours = staffList.reduce((acc, s) => acc + s.overtimeHours, 0);
   const totalBonus = staffList.reduce((acc, s) => acc + s.bonus, 0);
   const totalDeductions = staffList.reduce((acc, s) => acc + s.deductions, 0);
   const totalDisbursement = staffList.reduce((acc, s) => acc + s.netPay, 0);
@@ -70,7 +72,7 @@ export default function ReviewPayrollModal({
             </div>
             <div>
               <span className="text-[10px] uppercase font-bold text-teal-300 tracking-wider">Payroll Authorization</span>
-              <h3 className="text-lg font-bold text-white">Release August 2024 Payroll</h3>
+              <h3 className="text-lg font-bold text-white">Release {currentMonthLabel} Payroll</h3>
             </div>
           </div>
         </div>
@@ -84,7 +86,7 @@ export default function ReviewPayrollModal({
                 <span className="text-[10px] font-bold uppercase text-teal-800 tracking-wider">Total Batch Amount</span>
                 <p className="text-2xl font-black text-teal-950">₹{totalDisbursement.toLocaleString('en-IN')}</p>
                 <p className="text-[11px] text-teal-700 font-medium mt-0.5">
-                  Reconciled for 15 active resort staff accounts
+                  Reconciled for {staffList.length} active resort staff account{staffList.length === 1 ? '' : 's'}
                 </p>
               </div>
               <div className="text-right">
@@ -101,11 +103,11 @@ export default function ReviewPayrollModal({
               </h4>
 
               <div className="flex justify-between py-1 border-b border-slate-200/60">
-                <span className="text-slate-500">Gross Salaries (15 Staff)</span>
+                <span className="text-slate-500">Gross Salaries ({staffList.length} Staff)</span>
                 <span className="font-bold text-slate-800">₹{totalBase.toLocaleString('en-IN')}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-200/60">
-                <span className="text-emerald-700 font-medium">Overtime Additions (72 Hours)</span>
+                <span className="text-emerald-700 font-medium">Overtime Additions ({totalOvertimeHours} Hours)</span>
                 <span className="font-bold text-emerald-700">+₹{totalOvertime.toLocaleString('en-IN')}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-200/60">
@@ -137,7 +139,7 @@ export default function ReviewPayrollModal({
                 required
                 value={managerPin}
                 onChange={(e) => setManagerPin(e.target.value)}
-                placeholder="PIN (Default 8892)"
+                placeholder="Enter 4-digit PIN"
                 className="w-32 p-2.5 bg-white border border-slate-300 rounded-xl font-mono text-center text-sm font-bold tracking-widest focus:border-teal-700"
               />
             </div>
@@ -177,18 +179,18 @@ export default function ReviewPayrollModal({
             <div>
               <h3 className="font-bold text-lg text-slate-900">Payroll Released Successfully!</h3>
               <p className="text-xs text-slate-500 max-w-sm mt-1">
-                ₹{totalDisbursement.toLocaleString('en-IN')} has been scheduled for disbursement to 15 bank accounts. Payslips and WhatsApp notifications have been transmitted.
+                ₹{totalDisbursement.toLocaleString('en-IN')} has been recorded for disbursement across {staffList.length} staff account{staffList.length === 1 ? '' : 's'}.
               </p>
             </div>
 
             <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-left w-full text-xs flex flex-col gap-1 text-slate-600">
               <div className="flex justify-between">
                 <span>Batch Reference ID:</span>
-                <span className="font-mono font-bold text-slate-900">RD-PAY-202408-8842</span>
+                <span className="font-mono font-bold text-slate-900">RD-PAY-{new Date().toISOString().slice(0, 10).replace(/-/g, '')}</span>
               </div>
               <div className="flex justify-between">
-                <span>Direct Bank Integration:</span>
-                <span className="font-semibold text-emerald-700">HDFC Corporate Gateway Synced</span>
+                <span>Payroll Status:</span>
+                <span className="font-semibold text-emerald-700">Recorded in Staff Ledger</span>
               </div>
             </div>
 

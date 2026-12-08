@@ -133,7 +133,7 @@ export default function HousekeepingView({
             ? 'Idle'
             : member.status,
         completedCount,
-        rating: member.guestRating || 4.8,
+        rating: member.guestRating || 0,
       };
     });
   }, [staffMembers, tasks]);

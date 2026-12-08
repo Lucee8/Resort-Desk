@@ -29,12 +29,15 @@ export default function InventoryAnalyticsModal({
 }: InventoryAnalyticsModalProps) {
   const [activeTab, setActiveTab] = useState<'overview' | 'movement' | 'categories'>('overview');
 
-  // Calculations
+  // Calculations from live inventory items
   const totalValuation = items.reduce((sum, item) => sum + item.totalValue, 0);
   const totalItemsCount = items.reduce((sum, item) => sum + item.currentStock, 0);
-  const monthlySpendEstimate = 234000;
-  const turnoverRate = 4.8;
-  const avgDaysInStock = 18;
+  const weeklyBurnValue = items.reduce(
+    (sum, item) => sum + item.consumptionRateWeekly * item.costPerUnit,
+    0
+  );
+  const monthlySpendEstimate = Math.round(weeklyBurnValue * 4.33);
+  const lowStockCount = items.filter((item) => item.currentStock <= item.minStock).length;
 
   // Category breakdown
   const categoryStats = items.reduce((acc, item) => {
@@ -119,74 +122,92 @@ export default function InventoryAnalyticsModal({
                     Total Held Valuation
                   </span>
                   <p className="text-xl font-bold font-mono text-teal-950 mt-1">
-                    ₹ {totalValuation.toLocaleString()}
+                    ₹ {totalValuation.toLocaleString('en-IN')}
                   </p>
-                  <span className="text-[11px] text-teal-800 font-medium">+4.2% vs last month</span>
+                  <span className="text-[11px] text-teal-800 font-medium">
+                    Across {items.length} SKU{items.length === 1 ? '' : 's'}
+                  </span>
                 </div>
 
                 <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200">
                   <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                    Monthly Supply Spend
+                    Est. Monthly Burn
                   </span>
                   <p className="text-xl font-bold font-mono text-slate-900 mt-1">
-                    ₹ {monthlySpendEstimate.toLocaleString()}
+                    ₹ {monthlySpendEstimate.toLocaleString('en-IN')}
                   </p>
-                  <span className="text-[11px] text-slate-500 font-medium">Within ₹2.5L budget</span>
+                  <span className="text-[11px] text-slate-500 font-medium">
+                    Based on weekly usage
+                  </span>
                 </div>
 
                 <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200">
                   <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                    Turnover Velocity
+                    Total Units in Stock
                   </span>
                   <p className="text-xl font-bold font-mono text-slate-900 mt-1">
-                    {turnoverRate}x / Year
+                    {totalItemsCount.toLocaleString('en-IN')}
                   </p>
-                  <span className="text-[11px] text-teal-800 font-medium">Healthy hospitality benchmark</span>
+                  <span className="text-[11px] text-teal-800 font-medium">
+                    {Object.keys(categoryStats).length} active categories
+                  </span>
                 </div>
 
                 <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200">
                   <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                    Avg Days in Stock
+                    Low / Reorder Items
                   </span>
                   <p className="text-xl font-bold font-mono text-slate-900 mt-1">
-                    {avgDaysInStock} Days
+                    {lowStockCount}
                   </p>
-                  <span className="text-[11px] text-slate-500 font-medium">Optimal buffer</span>
+                  <span className="text-[11px] text-slate-500 font-medium">
+                    {items.length === 0
+                      ? 'No inventory items yet'
+                      : lowStockCount > 0
+                      ? 'Below reorder point'
+                      : 'All SKUs healthy'}
+                  </span>
                 </div>
               </div>
 
-              {/* Monthly Consumption Trends Visual Chart */}
+              {/* Live Category Valuation Chart */}
               <div className="bg-slate-50/80 rounded-2xl p-5 border border-slate-200/80">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-200/60 mb-4">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                    6-Month Operational Consumption Trend (₹ In Lakhs)
+                    Live Stock Valuation by Category
                   </h4>
-                  <span className="text-[11px] text-slate-500">Historical & Occupancy Correlated</span>
+                  <span className="text-[11px] text-slate-500">Derived from Firestore inventory</span>
                 </div>
 
-                <div className="grid grid-cols-6 gap-3 items-end h-40 pt-4">
-                  {[
-                    { month: 'May', cost: 1.85, height: '60%' },
-                    { month: 'Jun', cost: 2.10, height: '70%' },
-                    { month: 'Jul', cost: 1.60, height: '52%' },
-                    { month: 'Aug', cost: 2.45, height: '82%' },
-                    { month: 'Sep', cost: 1.95, height: '65%' },
-                    { month: 'Oct (Current)', cost: 2.34, height: '78%', current: true }
-                  ].map((m) => (
-                    <div key={m.month} className="flex flex-col items-center gap-2 h-full justify-end">
-                      <span className="text-[10px] font-mono font-bold text-slate-700">₹{m.cost}L</span>
-                      <div className="w-full max-w-[40px] bg-slate-200 rounded-t-xl overflow-hidden h-full flex items-end">
-                        <div
-                          className={`w-full rounded-t-xl transition-all ${
-                            m.current ? 'bg-teal-700' : 'bg-slate-400'
-                          }`}
-                          style={{ height: m.height }}
-                        />
-                      </div>
-                      <span className="text-[10px] font-bold text-slate-600 truncate max-w-full">{m.month}</span>
-                    </div>
-                  ))}
-                </div>
+                {Object.keys(categoryStats).length === 0 ? (
+                  <div className="py-10 text-center text-xs text-slate-400">
+                    No inventory items recorded yet. Add stock items to view valuation analytics.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 items-end h-40 pt-4">
+                    {Object.entries(categoryStats)
+                      .slice(0, 6)
+                      .map(([cat, stat]) => {
+                        const pct = totalValuation > 0 ? Math.max(8, Math.round((stat.value / totalValuation) * 100)) : 8;
+                        return (
+                          <div key={cat} className="flex flex-col items-center gap-2 h-full justify-end">
+                            <span className="text-[10px] font-mono font-bold text-slate-700">
+                              ₹{Math.round(stat.value).toLocaleString('en-IN')}
+                            </span>
+                            <div className="w-full max-w-[40px] bg-slate-200 rounded-t-xl overflow-hidden h-full flex items-end">
+                              <div
+                                className="w-full rounded-t-xl transition-all bg-teal-700"
+                                style={{ height: `${pct}%` }}
+                              />
+                            </div>
+                            <span className="text-[10px] font-bold text-slate-600 truncate max-w-full">
+                              {cat}
+                            </span>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
               </div>
             </>
           )}

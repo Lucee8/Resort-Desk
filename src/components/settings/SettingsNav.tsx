@@ -28,6 +28,8 @@ interface SettingsNavProps {
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   onSelectSearchResult?: (id: SettingsSectionId) => void;
+  integrationsCount?: number;
+  myraEnabled?: boolean;
 }
 
 interface NavItemConfig {
@@ -49,7 +51,9 @@ export default function SettingsNav({
   onSelectSection,
   searchQuery,
   setSearchQuery,
-  onSelectSearchResult
+  onSelectSearchResult,
+  integrationsCount = 0,
+  myraEnabled = false,
 }: SettingsNavProps) {
 
   const navGroups: NavGroup[] = [
@@ -58,21 +62,32 @@ export default function SettingsNav({
       title: 'GENERAL',
       items: [
         { id: 'resort-profile', name: 'Resort Profile', icon: Building2 },
-        { id: 'staff-roles', name: 'Staff & Roles', icon: Users, badge: '42' }
+        { id: 'staff-roles', name: 'Staff & Roles', icon: Users }
       ]
     },
     {
       category: 'INTELLIGENCE',
       title: 'INTELLIGENCE',
       items: [
-        { id: 'myra-ai', name: 'Myra AI Engine', icon: Bot, badge: 'Active', highlightBadge: true }
+        {
+          id: 'myra-ai',
+          name: 'Myra AI Engine',
+          icon: Bot,
+          badge: myraEnabled ? 'Active' : undefined,
+          highlightBadge: myraEnabled,
+        }
       ]
     },
     {
       category: 'SYSTEM',
       title: 'SYSTEM',
       items: [
-        { id: 'integrations', name: 'Integrations', icon: Cable, badge: '10' },
+        {
+          id: 'integrations',
+          name: 'Integrations',
+          icon: Cable,
+          badge: integrationsCount > 0 ? String(integrationsCount) : undefined,
+        },
         { id: 'billing-gst', name: 'Billing & GST', icon: Receipt },
         { id: 'notifications', name: 'Notifications', icon: Bell },
         { id: 'whatsapp', name: 'WhatsApp', icon: MessageSquare },
@@ -192,21 +207,17 @@ export default function SettingsNav({
         </nav>
       </div>
 
-      {/* API Usage & Status Card in Settings Sidebar */}
-      <div className="p-4 border-t border-slate-100 bg-slate-50/50 m-3 rounded-2xl border border-slate-200/60">
-        <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 mb-1.5">
-          <span>API USAGE THIS MONTH</span>
-          <span className="text-teal-700 font-bold">85%</span>
-        </div>
-        <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden mb-2">
-          <div className="h-full bg-teal-700 rounded-full" style={{ width: '85%' }}></div>
-        </div>
-        <div className="flex items-center justify-between text-[10px] text-slate-500">
-          <span>42.5k / 50k calls</span>
+      {/* Live Firestore Sync Footer Card */}
+      <div className="p-4 bg-slate-50/50 m-3 rounded-2xl border border-slate-200/60">
+        <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 mb-1">
+          <span>CONFIG SYNC</span>
           <span className="flex items-center gap-1 text-emerald-600 font-semibold">
-            <CheckCircle2 className="w-3 h-3" /> Online
+            <CheckCircle2 className="w-3 h-3" /> Firestore
           </span>
         </div>
+        <p className="text-[10px] text-slate-500">
+          Property policies &amp; rules sync live with <span className="font-mono">resortdesk-mykonos</span>.
+        </p>
       </div>
     </aside>
   );

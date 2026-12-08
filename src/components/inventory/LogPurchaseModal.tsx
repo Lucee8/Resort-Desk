@@ -27,43 +27,47 @@ export default function LogPurchaseModal({
   onClose,
   onSubmitPO
 }: LogPurchaseModalProps) {
-  const [supplierName, setSupplierName] = useState(existingSuppliers[0] || 'Oceanic Textiles Ltd.');
-  const [poNumber, setPoNumber] = useState(`PO-2023-${Math.floor(130 + Math.random() * 800)}`);
+  const [supplierName, setSupplierName] = useState(existingSuppliers[0] || '');
+  const [poNumber, setPoNumber] = useState(`PO-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`);
   const [orderDate, setOrderDate] = useState(new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }));
   const [expectedDelivery, setExpectedDelivery] = useState(
     new Date(Date.now() + 4 * 86400000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
   );
   const [paymentStatus, setPaymentStatus] = useState<PurchaseOrder['paymentStatus']>('Pending');
   const [paymentMethod, setPaymentMethod] = useState('Bank Transfer (NEFT)');
-  const [notes, setNotes] = useState('Urgent delivery requested for weekend banquet operations.');
+  const [notes, setNotes] = useState('');
 
   // Multi line items
-  const [lineItems, setLineItems] = useState<PurchaseOrderItem[]>([
-    {
-      itemId: items[0]?.id || 'inv-1',
-      name: items[0]?.name || 'Luxury Cotton Towels',
-      unit: items[0]?.unit || 'pieces',
-      quantity: 50,
-      unitPrice: items[0]?.costPerUnit || 350,
-      total: 50 * (items[0]?.costPerUnit || 350)
-    }
-  ]);
+  const [lineItems, setLineItems] = useState<PurchaseOrderItem[]>(
+    items.length > 0
+      ? [
+          {
+            itemId: items[0].id,
+            name: items[0].name,
+            unit: items[0].unit,
+            quantity: 10,
+            unitPrice: items[0].costPerUnit,
+            total: 10 * items[0].costPerUnit
+          }
+        ]
+      : []
+  );
 
   const [taxRate, setTaxRate] = useState<number>(18);
   const [discountAmount, setDiscountAmount] = useState<number>(0);
 
   // Add line item
   const handleAddLineItem = () => {
-    const defaultItem = items[0] || { id: 'inv-1', name: 'Item', unit: 'units', costPerUnit: 100 };
+    const defaultItem = items[0] || { id: `custom-${Date.now()}`, name: 'Supply Item', unit: 'units', costPerUnit: 0 };
     setLineItems([
       ...lineItems,
       {
         itemId: defaultItem.id,
         name: defaultItem.name,
         unit: defaultItem.unit,
-        quantity: 20,
+        quantity: 1,
         unitPrice: defaultItem.costPerUnit,
-        total: 20 * defaultItem.costPerUnit
+        total: defaultItem.costPerUnit
       }
     ]);
   };
@@ -158,15 +162,19 @@ export default function LogPurchaseModal({
               <label className="text-xs font-semibold text-slate-700 block mb-1">
                 Vendor / Supplier *
               </label>
-              <select
+              <input
+                type="text"
+                list="po-suppliers-list"
                 value={supplierName}
                 onChange={(e) => setSupplierName(e.target.value)}
-                className="w-full bg-slate-50 text-xs font-semibold text-slate-800 rounded-xl px-3.5 py-2.5 border border-slate-200 focus:outline-none focus:border-teal-700 cursor-pointer"
-              >
+                placeholder="Enter vendor or supplier"
+                className="w-full bg-slate-50 text-xs font-semibold text-slate-800 rounded-xl px-3.5 py-2.5 border border-slate-200 focus:outline-none focus:border-teal-700"
+              />
+              <datalist id="po-suppliers-list">
                 {existingSuppliers.map((s) => (
-                  <option key={s} value={s}>{s}</option>
+                  <option key={s} value={s} />
                 ))}
-              </select>
+              </datalist>
             </div>
 
             <div>

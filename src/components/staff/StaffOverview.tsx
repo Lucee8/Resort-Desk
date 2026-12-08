@@ -69,6 +69,15 @@ export default function StaffOverview({
   const totalStaff = staffList.length;
   const pendingLeaveCount = leaveRequests.filter(l => l.status === 'Pending').length;
   const topPerformers = [...staffList].sort((a, b) => b.performanceScore - a.performanceScore).slice(0, 3);
+  const totalMonthlyPayroll = staffList.reduce((sum, s) => sum + (s.netPay || 0), 0);
+  const avgPerformance =
+    totalStaff > 0
+      ? (staffList.reduce((sum, s) => sum + (s.performanceScore || 0), 0) / totalStaff).toFixed(1)
+      : '0.0';
+  const currentMonthLabel = new Date().toLocaleDateString('en-IN', {
+    month: 'short',
+    year: 'numeric',
+  });
 
   // Top 4 preview staff for main directory card
   const previewStaff = staffList.slice(0, 4);
@@ -84,7 +93,7 @@ export default function StaffOverview({
               <Users className="w-5 h-5" />
             </div>
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-100">
-              +2 from yesterday
+              {totalStaff > 0 ? `${Math.round((activeCount / totalStaff) * 100)}% Active` : '0 Scheduled'}
             </span>
           </div>
           <div className="mt-4">
@@ -101,14 +110,16 @@ export default function StaffOverview({
             <div className="w-10 h-10 rounded-xl bg-rose-50 flex items-center justify-center text-rose-600">
               <Calendar className="w-5 h-5" />
             </div>
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-100">
-              Urgent
-            </span>
+            {pendingLeaveCount > 0 && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-100">
+                Needs Review
+              </span>
+            )}
           </div>
           <div className="mt-4">
             <p className="text-xs font-medium text-slate-500">Pending Leave Requests</p>
             <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-2xl font-bold text-slate-900 tracking-tight">0{pendingLeaveCount}</span>
+              <span className="text-2xl font-bold text-slate-900 tracking-tight">{String(pendingLeaveCount).padStart(2, '0')}</span>
             </div>
           </div>
         </div>
@@ -120,13 +131,13 @@ export default function StaffOverview({
               <CreditCard className="w-5 h-5" />
             </div>
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full border border-slate-200">
-              Aug 2024
+              {currentMonthLabel}
             </span>
           </div>
           <div className="mt-4">
             <p className="text-xs font-medium text-slate-500">Monthly Payroll Total</p>
             <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-2xl font-bold text-slate-900 tracking-tight">₹4,25,000</span>
+              <span className="text-2xl font-bold text-slate-900 tracking-tight">₹{totalMonthlyPayroll.toLocaleString('en-IN')}</span>
             </div>
           </div>
         </div>
@@ -138,13 +149,13 @@ export default function StaffOverview({
               <Star className="w-5 h-5" />
             </div>
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-100">
-              Excellent
+              {totalStaff > 0 ? 'Live Avg' : 'No Data'}
             </span>
           </div>
           <div className="mt-4">
             <p className="text-xs font-medium text-slate-500">Avg. Performance</p>
             <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-2xl font-bold text-slate-900 tracking-tight">4.8 / 5.0</span>
+              <span className="text-2xl font-bold text-slate-900 tracking-tight">{avgPerformance} / 5.0</span>
             </div>
           </div>
         </div>
@@ -175,7 +186,7 @@ export default function StaffOverview({
                 </button>
                 <button 
                   id="btn-export-csv-summary"
-                  onClick={() => triggerToast("Staff Directory exported as staff_directory_aug2024.csv")}
+                  onClick={() => triggerToast("Staff Directory exported as staff_directory.csv")}
                   className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-slate-500" />
@@ -196,7 +207,14 @@ export default function StaffOverview({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {previewStaff.map((staff) => (
+                  {previewStaff.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="py-8 px-5 text-center text-xs text-slate-400">
+                        No staff members in directory yet. Add a staff member to get started.
+                      </td>
+                    </tr>
+                  ) : (
+                  previewStaff.map((staff) => (
                     <tr 
                       key={staff.id}
                       className="hover:bg-slate-50/80 transition-colors group cursor-pointer"
@@ -255,7 +273,8 @@ export default function StaffOverview({
                         </button>
                       </td>
                     </tr>
-                  ))}
+                  ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -301,104 +320,61 @@ export default function StaffOverview({
             </div>
 
             {/* Coverage Matrix Table */}
-            <div className="overflow-x-auto mt-4">
-              <table className="w-full text-center border-collapse">
-                <thead>
-                  <tr className="text-[11px] font-bold text-slate-400">
-                    <th className="text-left py-2 px-3 font-semibold text-slate-400"></th>
-                    <th className="py-2 px-2 font-semibold">Mon</th>
-                    <th className="py-2 px-2 font-semibold">Tue</th>
-                    <th className="py-2 px-2 font-semibold">Wed</th>
-                    <th className="py-2 px-2 font-semibold">Thu</th>
-                    <th className="py-2 px-2 font-semibold">Fri</th>
-                    <th className="py-2 px-2 font-semibold">Sat</th>
-                    <th className="py-2 px-2 font-semibold">Sun</th>
-                  </tr>
-                </thead>
-                <tbody className="text-xs font-semibold">
-                  {/* Front Desk Row */}
-                  <tr className="border-t border-slate-100">
-                    <td className="text-left py-3 px-3 font-bold text-slate-800 text-xs whitespace-nowrap">
-                      Front Desk
-                    </td>
-                    {weeklyCoverage.map((day) => {
-                      const deptInfo = day.departments['Front Desk'];
-                      const isGap = deptInfo?.hasGap;
-                      return (
-                        <td key={day.day} className="py-2 px-1">
-                          <button
-                            onClick={() => {
-                              setSelectedCoverageCell({ day: day.day, dept: 'Front Desk' });
-                              if (isGap) {
-                                onResolveCoverageGap(day.day, 'Front Desk');
-                              }
-                            }}
-                            className={`w-11 h-9 rounded-xl flex items-center justify-center mx-auto text-xs font-bold transition-all cursor-pointer ${
-                              isGap 
-                                ? 'bg-amber-100 text-amber-900 border border-amber-300 ring-2 ring-amber-400/30' 
-                                : 'bg-[#c5e6e3] text-teal-950 hover:opacity-90'
-                            }`}
-                            title={isGap ? deptInfo?.aiSuggestion : `${deptInfo?.scheduled}/${deptInfo?.required} Staffed`}
-                          >
-                            {deptInfo?.scheduled}/{deptInfo?.required}
-                          </button>
+            {weeklyCoverage.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-400">
+                No weekly coverage schedule configured yet.
+              </div>
+            ) : (
+              <div className="overflow-x-auto mt-4">
+                <table className="w-full text-center border-collapse">
+                  <thead>
+                    <tr className="text-[11px] font-bold text-slate-400">
+                      <th className="text-left py-2 px-3 font-semibold text-slate-400"></th>
+                      {weeklyCoverage.map((d) => (
+                        <th key={d.day} className="py-2 px-2 font-semibold">{d.day}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="text-xs font-semibold">
+                    {(['Front Desk', 'Kitchen', 'Housekeeping'] as const).map((dept) => (
+                      <tr key={dept} className="border-t border-slate-100">
+                        <td className="text-left py-3 px-3 font-bold text-slate-800 text-xs whitespace-nowrap">
+                          {dept}
                         </td>
-                      );
-                    })}
-                  </tr>
-
-                  {/* Kitchen Row */}
-                  <tr className="border-t border-slate-100">
-                    <td className="text-left py-3 px-3 font-bold text-slate-800 text-xs whitespace-nowrap">
-                      Kitchen
-                    </td>
-                    {weeklyCoverage.map((day) => {
-                      const deptInfo = day.departments['Kitchen'];
-                      const isGap = deptInfo?.hasGap;
-                      return (
-                        <td key={day.day} className="py-2 px-1">
-                          <button
-                            onClick={() => setSelectedCoverageCell({ day: day.day, dept: 'Kitchen' })}
-                            className={`w-11 h-9 rounded-xl flex items-center justify-center mx-auto text-xs font-bold transition-all cursor-pointer ${
-                              isGap 
-                                ? 'bg-amber-100 text-amber-900 border border-amber-300' 
-                                : 'bg-[#c5e6e3] text-teal-950 hover:opacity-90'
-                            }`}
-                          >
-                            {deptInfo?.scheduled}/{deptInfo?.required}
-                          </button>
-                        </td>
-                      );
-                    })}
-                  </tr>
-
-                  {/* Housekeeping Row */}
-                  <tr className="border-t border-slate-100">
-                    <td className="text-left py-3 px-3 font-bold text-slate-800 text-xs whitespace-nowrap">
-                      Housekeeping
-                    </td>
-                    {weeklyCoverage.map((day) => {
-                      const deptInfo = day.departments['Housekeeping'];
-                      const isGap = deptInfo?.hasGap;
-                      return (
-                        <td key={day.day} className="py-2 px-1">
-                          <button
-                            onClick={() => setSelectedCoverageCell({ day: day.day, dept: 'Housekeeping' })}
-                            className={`w-11 h-9 rounded-xl flex items-center justify-center mx-auto text-xs font-bold transition-all cursor-pointer ${
-                              isGap 
-                                ? 'bg-amber-100 text-amber-900 border border-amber-300' 
-                                : 'bg-[#c5e6e3] text-teal-950 hover:opacity-90'
-                            }`}
-                          >
-                            {deptInfo?.scheduled}/{deptInfo?.required}
-                          </button>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+                        {weeklyCoverage.map((day) => {
+                          const deptInfo = day.departments?.[dept];
+                          const isGap = deptInfo?.hasGap;
+                          return (
+                            <td key={day.day} className="py-2 px-1">
+                              <button
+                                onClick={() => {
+                                  setSelectedCoverageCell({ day: day.day, dept });
+                                  if (isGap) {
+                                    onResolveCoverageGap(day.day, dept);
+                                  }
+                                }}
+                                className={`w-11 h-9 rounded-xl flex items-center justify-center mx-auto text-xs font-bold transition-all cursor-pointer ${
+                                  isGap
+                                    ? 'bg-amber-100 text-amber-900 border border-amber-300 ring-2 ring-amber-400/30'
+                                    : 'bg-[#c5e6e3] text-teal-950 hover:opacity-90'
+                                }`}
+                                title={
+                                  isGap
+                                    ? deptInfo?.aiSuggestion
+                                    : `${deptInfo?.scheduled ?? 0}/${deptInfo?.required ?? 0} Staffed`
+                                }
+                              >
+                                {deptInfo?.scheduled ?? 0}/{deptInfo?.required ?? 0}
+                              </button>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
             {/* Legend & AI Gap Alert */}
             <div className="mt-4 pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -423,22 +399,41 @@ export default function StaffOverview({
               </button>
             </div>
 
-            {/* AI Callout Banner for Gap */}
-            <div className="mt-3 p-3 bg-amber-50/80 rounded-xl border border-amber-200/80 flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div className="flex-1 text-xs">
-                <span className="font-bold text-amber-900">AI Scheduling Alert: </span>
-                <span className="text-amber-800">
-                  Front Desk is understaffed on Wednesday evening (2/3). Sneha Patil is on approved marriage leave.
-                </span>
-                <button 
-                  onClick={() => onResolveCoverageGap('Wed', 'Front Desk')}
-                  className="ml-2 font-bold text-amber-950 underline hover:text-amber-800 cursor-pointer"
-                >
-                  Assign Priya Sharma
-                </button>
-              </div>
-            </div>
+            {(() => {
+              let gapDay = '';
+              let gapDept = '';
+              let gapInfo: { scheduled: number; required: number; aiSuggestion?: string } | null = null;
+              for (const day of weeklyCoverage) {
+                for (const [dept, info] of Object.entries(day.departments || {})) {
+                  if ((info as any)?.hasGap) {
+                    gapDay = day.day;
+                    gapDept = dept;
+                    gapInfo = info as any;
+                    break;
+                  }
+                }
+                if (gapInfo) break;
+              }
+              if (!gapInfo) return null;
+              return (
+                <div className="mt-3 p-3 bg-amber-50/80 rounded-xl border border-amber-200/80 flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="flex-1 text-xs">
+                    <span className="font-bold text-amber-900">Scheduling Alert: </span>
+                    <span className="text-amber-800">
+                      {gapDept} has a coverage gap on {gapDay} ({gapInfo.scheduled}/{gapInfo.required}).
+                      {gapInfo.aiSuggestion ? ` ${gapInfo.aiSuggestion}` : ''}
+                    </span>
+                    <button
+                      onClick={() => onResolveCoverageGap(gapDay, gapDept)}
+                      className="ml-2 font-bold text-amber-950 underline hover:text-amber-800 cursor-pointer"
+                    >
+                      Resolve Gap
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
 
@@ -473,36 +468,42 @@ export default function StaffOverview({
 
             {/* Leave & Absence Items */}
             <div className="flex flex-col gap-2.5 mt-3.5">
-              {leaveRequests.slice(0, 2).map((req) => (
-                <div
-                  key={req.id}
-                  onClick={() => onOpenLeaveDetails(req)}
-                  className="p-3 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-100 flex items-center justify-between gap-3 transition-colors cursor-pointer group"
-                >
-                  <div className="flex items-center gap-3">
-                    {/* Date Block */}
-                    <div className="w-11 h-11 bg-white rounded-lg border border-slate-200 flex flex-col items-center justify-center shrink-0 shadow-xs">
-                      <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider leading-none">
-                        {req.startDate.split(' ')[0]}
-                      </span>
-                      <span className="text-sm font-black text-slate-800 leading-none mt-0.5">
-                        {req.startDate.split(' ')[1]?.replace(',', '')}
-                      </span>
-                    </div>
-
-                    <div>
-                      <p className="font-bold text-xs text-slate-900 group-hover:text-teal-800 transition-colors">
-                        {req.staffName}
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        {req.leaveType} {req.status === 'Pending' ? <span className="text-amber-600 font-semibold">(Pending)</span> : <span className="text-emerald-600 font-semibold">(Approved)</span>}
-                      </p>
-                    </div>
-                  </div>
-
-                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition-colors" />
+              {leaveRequests.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-400">
+                  No leave requests on file.
                 </div>
-              ))}
+              ) : (
+                leaveRequests.slice(0, 2).map((req) => (
+                  <div
+                    key={req.id}
+                    onClick={() => onOpenLeaveDetails(req)}
+                    className="p-3 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-100 flex items-center justify-between gap-3 transition-colors cursor-pointer group"
+                  >
+                    <div className="flex items-center gap-3">
+                      {/* Date Block */}
+                      <div className="w-11 h-11 bg-white rounded-lg border border-slate-200 flex flex-col items-center justify-center shrink-0 shadow-xs">
+                        <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider leading-none">
+                          {req.startDate.split(' ')[0]}
+                        </span>
+                        <span className="text-sm font-black text-slate-800 leading-none mt-0.5">
+                          {req.startDate.split(' ')[1]?.replace(',', '')}
+                        </span>
+                      </div>
+
+                      <div>
+                        <p className="font-bold text-xs text-slate-900 group-hover:text-teal-800 transition-colors">
+                          {req.staffName}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {req.leaveType} {req.status === 'Pending' ? <span className="text-amber-600 font-semibold">(Pending)</span> : <span className="text-emerald-600 font-semibold">(Approved)</span>}
+                        </p>
+                      </div>
+                    </div>
+
+                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition-colors" />
+                  </div>
+                ))
+              )}
             </div>
 
             {/* Mark Bulk Attendance Button */}
@@ -526,53 +527,66 @@ export default function StaffOverview({
 
             {/* Performers List */}
             <div className="flex flex-col gap-3.5 mt-3.5">
-              {topPerformers.map((performer, idx) => (
-                <div 
-                  key={performer.id}
-                  onClick={() => onSelectStaff(performer)}
-                  className="flex items-center justify-between cursor-pointer group hover:bg-slate-50 p-1.5 rounded-xl transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="relative">
-                      <img 
-                        src={performer.avatarImage || "https://images.unsplash.com/photo-1577219491135-ce391730fb2c?w=150&auto=format&fit=crop&q=80"} 
-                        alt={performer.name}
-                        className="w-10 h-10 rounded-full object-cover ring-2 ring-slate-100"
-                      />
-                      <span className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full text-[9px] font-black flex items-center justify-center text-white ${
-                        idx === 0 ? 'bg-amber-500' : idx === 1 ? 'bg-slate-400' : 'bg-amber-700'
-                      }`}>
-                        {idx + 1}
-                      </span>
-                    </div>
+              {topPerformers.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-400">
+                  No staff performance records yet.
+                </div>
+              ) : (
+                topPerformers.map((performer, idx) => (
+                  <div 
+                    key={performer.id}
+                    onClick={() => onSelectStaff(performer)}
+                    className="flex items-center justify-between cursor-pointer group hover:bg-slate-50 p-1.5 rounded-xl transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="relative">
+                        {performer.avatarImage ? (
+                          <img 
+                            src={performer.avatarImage} 
+                            alt={performer.name}
+                            className="w-10 h-10 rounded-full object-cover ring-2 ring-slate-100"
+                          />
+                        ) : (
+                          <div className={`w-10 h-10 rounded-full ${performer.avatarBg || 'bg-teal-100 text-teal-800'} flex items-center justify-center font-bold text-xs ring-2 ring-slate-100`}>
+                            {performer.avatar || performer.name.slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                        <span className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full text-[9px] font-black flex items-center justify-center text-white ${
+                          idx === 0 ? 'bg-amber-500' : idx === 1 ? 'bg-slate-400' : 'bg-amber-700'
+                        }`}>
+                          {idx + 1}
+                        </span>
+                      </div>
 
-                    <div>
-                      <p className="font-bold text-xs text-slate-900 group-hover:text-teal-800 transition-colors">
-                        {performer.name}
-                      </p>
-                      <div className="flex items-center gap-1 text-[11px] text-amber-600 font-semibold mt-0.5">
-                        <span>⭐ {performer.performanceScore.toFixed(2)}</span>
+                      <div>
+                        <p className="font-bold text-xs text-slate-900 group-hover:text-teal-800 transition-colors">
+                          {performer.name}
+                        </p>
+                        <div className="flex items-center gap-1 text-[11px] text-amber-600 font-semibold mt-0.5">
+                          <span>⭐ {performer.performanceScore.toFixed(2)}</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="text-right">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Tasks</span>
-                    <span className="text-xs font-bold text-slate-800">{performer.tasksCompleted}</span>
+                    <div className="text-right">
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Tasks</span>
+                      <span className="text-xs font-bold text-slate-800">{performer.tasksCompleted}</span>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
 
-            {/* AI Manager Note Callout (Cyan Tint Quote matching reference) */}
-            <div className="mt-4 p-3.5 bg-[#eaf6f6] rounded-xl border border-[#cbebe9] text-xs">
-              <p className="italic text-teal-950 font-medium leading-relaxed">
-                "Vikram consistently receives glowing reviews for his 'Malvani Special' dinner menu. Guest satisfaction up 12%."
-              </p>
-              <p className="text-[10px] font-bold text-teal-800 text-right mt-1.5 uppercase tracking-wider">
-                — AI Manager Note
-              </p>
-            </div>
+            {topPerformers[0] && (
+              <div className="mt-4 p-3.5 bg-[#eaf6f6] rounded-xl border border-[#cbebe9] text-xs">
+                <p className="italic text-teal-950 font-medium leading-relaxed">
+                  &ldquo;{topPerformers[0].name} leads the team with a {topPerformers[0].performanceScore.toFixed(2)} rating across {topPerformers[0].tasksCompleted} completed tasks.&rdquo;
+                </p>
+                <p className="text-[10px] font-bold text-teal-800 text-right mt-1.5 uppercase tracking-wider">
+                  — Performance Summary
+                </p>
+              </div>
+            )}
           </div>
 
           {/* CARD 3: PAYROLL READY (Deep Teal matching reference) */}
@@ -585,7 +599,9 @@ export default function StaffOverview({
             </div>
 
             <p className="text-xs text-teal-100/90 leading-relaxed font-normal">
-              August payroll is calculated for all 15 staff members. Review and approve to release funds.
+              {totalStaff === 0
+                ? 'Add staff members to calculate and release monthly payroll.'
+                : `${currentMonthLabel} payroll is ready for ${totalStaff} staff member${totalStaff === 1 ? '' : 's'}. Review and approve to release funds.`}
             </p>
 
             <button

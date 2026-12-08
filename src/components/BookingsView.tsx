@@ -4,7 +4,6 @@ import {
   Sparkles,
   AlertCircle,
   Loader2,
-  Database,
   Ban,
   X,
 } from 'lucide-react';
@@ -55,7 +54,6 @@ interface BookingsViewProps {
   guests: GuestCRM[];
   loading?: boolean;
   errorMsg?: string | null;
-  onSeedStarterData?: () => Promise<void>;
   onNavigateTab?: (tab: string) => void;
   onOpenMobileDrawer?: () => void;
   triggerToast: (msg: string) => void;
@@ -71,7 +69,6 @@ export default function BookingsView({
   guests,
   loading = false,
   errorMsg = null,
-  onSeedStarterData,
   onNavigateTab,
   onOpenMobileDrawer,
   triggerToast,
@@ -82,7 +79,6 @@ export default function BookingsView({
   const { firestoreStatus, hasPermission } = useAuth();
   const canManageBookings = hasPermission('manage_bookings');
   const canCheckInOut = hasPermission('checkin_checkout');
-  const canSeedData = hasPermission('seed_data');
   const todayISO = getTodayISO();
 
   // Desktop View & Filter States
@@ -123,7 +119,6 @@ export default function BookingsView({
   const [whatsappModalBooking, setWhatsappModalBooking] = useState<Booking | null>(null);
   const [cancelConfirmBooking, setCancelConfirmBooking] = useState<Booking | null>(null);
   const [cancelling, setCancelling] = useState(false);
-  const [seeding, setSeeding] = useState(false);
 
   // Sync deep-linked navigation filters
   useEffect(() => {
@@ -337,19 +332,6 @@ export default function BookingsView({
     triggerToast(`ID scan saved to Firebase Storage for ${booking.guestName}`);
   };
 
-  const handleSeedClick = async () => {
-    if (!onSeedStarterData) return;
-    setSeeding(true);
-    try {
-      await onSeedStarterData();
-      triggerToast('Mykonos Cottage starter dataset initialized in Cloud Firestore.');
-    } catch (err) {
-      triggerToast(err instanceof Error ? err.message : 'Seeding failed.');
-    } finally {
-      setSeeding(false);
-    }
-  };
-
   return (
     <div id="bookings-module-root" className="w-full max-w-[1440px] mx-auto font-sans">
       {errorMsg && firestoreStatus !== 'permission-denied' && (
@@ -389,21 +371,6 @@ export default function BookingsView({
               </div>
 
               <div className="flex items-center gap-2.5">
-                {bookings.length === 0 &&
-                  firestoreStatus === 'connected' &&
-                  canSeedData &&
-                  onSeedStarterData && (
-                    <button
-                      type="button"
-                      disabled={seeding}
-                      onClick={handleSeedClick}
-                      className="px-3.5 py-2.5 rounded-xl border border-[#E9ECE9] bg-white hover:bg-[#F7F6F3] text-xs font-bold text-[#004B38] flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Database className="w-3.5 h-3.5" />
-                      <span>{seeding ? 'Initializing...' : 'Load Starter Dataset'}</span>
-                    </button>
-                  )}
-
                 {canManageBookings && (
                   <button
                     type="button"
@@ -452,11 +419,10 @@ export default function BookingsView({
               <div className="bg-white rounded-2xl border border-[#E9ECE9] p-10 text-center flex flex-col items-center gap-3">
                 <Sparkles className="w-8 h-8 text-[#004B38]" />
                 <h3 className="text-base font-extrabold text-[#17221F]">
-                  No Reservations in Firestore Yet
+                  No Reservations Yet
                 </h3>
                 <p className="text-xs text-[#777F7B] max-w-md">
-                  Create your first walk-in reservation or load the Mykonos Cottage starter dataset
-                  with 7 cottages and sample stays.
+                  Create your first reservation or configure cottage rooms in the Rooms module.
                 </p>
                 <div className="flex items-center gap-2.5 mt-2">
                   {canManageBookings && (
@@ -470,16 +436,6 @@ export default function BookingsView({
                       className="px-4 py-2 rounded-xl bg-[#004B38] text-white text-xs font-bold cursor-pointer"
                     >
                       + Create Reservation
-                    </button>
-                  )}
-                  {firestoreStatus === 'connected' && canSeedData && onSeedStarterData && (
-                    <button
-                      type="button"
-                      disabled={seeding}
-                      onClick={handleSeedClick}
-                      className="px-4 py-2 rounded-xl border border-[#E9ECE9] bg-[#F7F6F3] text-[#17221F] text-xs font-bold cursor-pointer"
-                    >
-                      {seeding ? 'Seeding...' : 'Seed Starter Cottages & Bookings'}
                     </button>
                   )}
                 </div>

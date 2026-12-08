@@ -47,17 +47,8 @@ export default function StaffAIWorkspaceTab({
     {
       id: 'm-1',
       sender: 'ai',
-      text: "Hello Anjali! I am your ResortDesk AI Workforce Intelligence Copilot. I analyze real-time biometric attendance, guest review correlations, shift coverage gaps, and payroll optimizations across all 15 resort staff members.",
+      text: `Hello! I am your ResortDesk AI Workforce Intelligence Copilot. I analyze live attendance, performance metrics, shift coverage, and payroll across your ${staffList.length} active staff record${staffList.length === 1 ? '' : 's'}.`,
       timestamp: 'Just now',
-      cards: {
-        type: 'coverage_alert',
-        title: 'Wednesday Evening Front Desk Gap Identified',
-        items: [
-          { text: 'Sneha Patil on approved Marriage Leave (Aug 24 - 29)' },
-          { text: 'Recommendation: Assign Priya Sharma (02:00 PM - 11:00 PM)' }
-        ],
-        actionLabel: 'Auto-Assign Priya Sharma'
-      }
     }
   ]);
   const [inputQuery, setInputQuery] = useState('');
@@ -66,9 +57,8 @@ export default function StaffAIWorkspaceTab({
   const suggestedPrompts = [
     "Who is on duty right now?",
     "Who is on leave this week?",
-    "Generate appraisal summary for Vikram Kadam",
-    "Simulate labor cost for 95% occupancy weekend",
-    "Which department had the most overtime?"
+    "Summarize top staff performance",
+    "Estimate current monthly payroll",
   ];
 
   const handleSendMessage = (queryText: string) => {
@@ -95,71 +85,79 @@ export default function StaffAIWorkspaceTab({
         aiResponse = {
           id: `ai-${Date.now()}`,
           sender: 'ai',
-          text: `Currently, **${onDuty.length} of ${staffList.length} staff members** are actively punched in and On Duty across the resort:`,
+          text:
+            staffList.length === 0
+              ? 'No staff members are currently registered in Firestore.'
+              : `Currently, **${onDuty.length} of ${staffList.length} staff members** are On Duty:`,
           timestamp: 'Just now',
-          cards: {
-            type: 'staff_list',
-            title: `Active Roster (${onDuty.length} On Duty)`,
-            items: onDuty.map(s => ({
-              id: s.id,
-              name: s.name,
-              role: s.role,
-              shift: s.todayShift,
-              dept: s.department
-            }))
-          }
+          ...(onDuty.length > 0
+            ? {
+                cards: {
+                  type: 'staff_list',
+                  title: `Active Roster (${onDuty.length} On Duty)`,
+                  items: onDuty.map(s => ({
+                    id: s.id,
+                    name: s.name,
+                    role: s.role,
+                    shift: s.todayShift,
+                    dept: s.department
+                  }))
+                }
+              }
+            : {})
         };
       } else if (q.includes('leave') || q.includes('absent')) {
         aiResponse = {
           id: `ai-${Date.now()}`,
           sender: 'ai',
-          text: `Here is the current leave schedule for this week:`,
+          text:
+            leaveRequests.length === 0
+              ? 'There are currently no pending or approved leave requests on file.'
+              : `Here are the ${leaveRequests.length} leave request${leaveRequests.length === 1 ? '' : 's'} currently recorded:`,
           timestamp: 'Just now',
-          cards: {
-            type: 'staff_list',
-            title: `Approved & Pending Leaves`,
-            items: leaveRequests.map(l => ({
-              id: l.id,
-              name: l.staffName,
-              role: l.leaveType,
-              shift: `${l.startDate} – ${l.endDate}`,
-              dept: `${l.status} (${l.days} days)`
-            }))
-          }
+          ...(leaveRequests.length > 0
+            ? {
+                cards: {
+                  type: 'staff_list',
+                  title: `Leave Requests (${leaveRequests.length})`,
+                  items: leaveRequests.map(l => ({
+                    id: l.id,
+                    name: l.staffName,
+                    role: l.leaveType,
+                    shift: `${l.startDate} – ${l.endDate}`,
+                    dept: `${l.status} (${l.days} days)`
+                  }))
+                }
+              }
+            : {})
         };
-      } else if (q.includes('vikram') || q.includes('appraisal') || q.includes('chef')) {
+      } else if (q.includes('top') || q.includes('appraisal') || q.includes('performance')) {
+        const topStaff = [...staffList].sort((a, b) => b.performanceScore - a.performanceScore)[0];
         aiResponse = {
           id: `ai-${Date.now()}`,
           sender: 'ai',
-          text: `### AI Performance Appraisal: Vikram Kadam (Head Chef)
-- **Overall Score**: 4.98 / 5.0 (#1 in Resort)
-- **Task Velocity**: 112 kitchen turnaround tasks (99% SLA adherence)
-- **Guest Feedback Correlation**: 12% rise in Malvani seafood dinner satisfaction. 48 positive TripAdvisor mentions in August.
-- **Overtime Reconciled**: 8 hours logged during weekend banquet rush (₹3,000 overtime pay credited).`,
+          text: topStaff
+            ? `### Top Performer Summary: ${topStaff.name} (${topStaff.role})\n- **Overall Score**: ${topStaff.performanceScore.toFixed(2)} / 5.0\n- **Tasks Completed**: ${topStaff.tasksCompleted} (${topStaff.taskCompletionRate}% completion)\n- **Guest Rating**: ${topStaff.guestRating.toFixed(1)} / 5.0`
+            : 'No staff performance records are loaded yet. Add staff members to generate performance summaries.',
           timestamp: 'Just now',
-          cards: {
-            type: 'appraisal',
-            title: 'Reward Recommendation',
-            items: [{ text: 'Authorize ₹3,000 Culinary Excellence Performance Bonus for August payroll.' }],
-            actionLabel: 'Add ₹3,000 Bonus to August Payroll'
-          }
         };
-      } else if (q.includes('cost') || q.includes('occupancy') || q.includes('simulate') || q.includes('labor')) {
+      } else if (q.includes('cost') || q.includes('payroll') || q.includes('simulate') || q.includes('labor')) {
+        const totalNetPay = staffList.reduce((sum, s) => sum + (s.netPay || 0), 0);
+        const totalOvertime = staffList.reduce((sum, s) => sum + (s.overtimeHours || 0), 0);
         aiResponse = {
           id: `ai-${Date.now()}`,
           sender: 'ai',
-          text: `### Labor Demand Simulation (95% Weekend Occupancy)
-- **Required Extra Shifts**: +3 Housekeeping turns, +2 F&B service staff.
-- **Projected Incremental Labor Cost**: ₹14,500.
-- **Estimated Net Ancillary Revenue**: ₹1,85,000 (F&B + Spa).
-- **Labor Cost Ratio**: 12.8% of room revenue (Well within 15% luxury benchmark).`,
+          text:
+            staffList.length === 0
+              ? 'No staff members recorded yet — monthly payroll is currently ₹0.'
+              : `### Live Payroll Summary (${staffList.length} Staff)\n- **Total Net Payroll**: ₹${totalNetPay.toLocaleString('en-IN')}\n- **Logged Overtime Hours**: ${totalOvertime} hrs`,
           timestamp: 'Just now'
         };
       } else {
         aiResponse = {
           id: `ai-${Date.now()}`,
           sender: 'ai',
-          text: `I evaluated resort staffing records for "${queryText}". All 15 staff profiles are synchronized with biometric punch logs, shift schedules, and August payroll calculations. You can also view granular breakdowns in the Directory or Shift Planner tabs.`,
+          text: `Evaluated live workforce records for "${queryText}". ${staffList.length} staff profile${staffList.length === 1 ? '' : 's'} and ${leaveRequests.length} leave record${leaveRequests.length === 1 ? '' : 's'} are currently synced from Firestore.`,
           timestamp: 'Just now'
         };
       }

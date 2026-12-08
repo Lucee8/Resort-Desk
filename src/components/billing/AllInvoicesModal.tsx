@@ -33,7 +33,7 @@ export default function AllInvoicesModal({
   onSendWhatsApp,
   onExportCSV,
   triggerToast,
-  gstin = '27AABCM4821K1Z4',
+  gstin = '',
 }: AllInvoicesModalProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');

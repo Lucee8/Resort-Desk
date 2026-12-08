@@ -104,9 +104,9 @@ export default function GuestsCRMView({
   const [newNotes, setNewNotes] = useState('');
 
   // New Visit states
-  const [newVisitRoom, setNewVisitRoom] = useState('Cottage 101 - Deluxe Sea Facing');
+  const [newVisitRoom, setNewVisitRoom] = useState('');
   const [newVisitDates, setNewVisitDates] = useState('');
-  const [newVisitNights, setNewVisitNights] = useState(2);
+  const [newVisitNights, setNewVisitNights] = useState(1);
   const [newVisitStatus, setNewVisitStatus] = useState<'Completed' | 'Active' | 'Upcoming'>(
     'Completed'
   );
@@ -114,12 +114,12 @@ export default function GuestsCRMView({
   // New Feedback states
   const [newFeedbackRating, setNewFeedbackRating] = useState(5);
   const [newFeedbackComments, setNewFeedbackComments] = useState('');
-  const [newFeedbackStay, setNewFeedbackStay] = useState('Recent Stay • Mykonos Cottage');
+  const [newFeedbackStay, setNewFeedbackStay] = useState('');
 
   // New Payment states
   const [newPayInvoice, setNewPayInvoice] = useState('');
   const [newPayDate, setNewPayDate] = useState(getTodayISO());
-  const [newPayAmount, setNewPayAmount] = useState(8500);
+  const [newPayAmount, setNewPayAmount] = useState(0);
   const [newPayStatus, setNewPayStatus] = useState<
     'Paid via Card' | 'Paid via UPI' | 'Paid via Cash' | 'Pending'
   >('Paid via UPI');
@@ -283,14 +283,13 @@ export default function GuestsCRMView({
       name: newName.trim(),
       phone: newPhone.trim() || '',
       email: newEmail.trim() || '',
-      location: newLocation.trim() || 'Maharashtra, India',
-      avatar:
-        'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80',
+      location: newLocation.trim() || '',
+      avatar: '',
       isVIP: newVIP,
       birthday: newBirthday || '—',
       anniversary: newAnniversary || '—',
-      preferences: ['Coastal Cottage'],
-      generalNotes: newNotes.trim() || 'Profile created via Front Desk CRM.',
+      preferences: [],
+      generalNotes: newNotes.trim() || '',
       visitHistory: [],
       feedback: [],
       payments: [],
@@ -441,19 +440,30 @@ export default function GuestsCRMView({
                 }`}
               >
                 <div className="relative shrink-0">
-                  <img
-                    src={g.avatar}
-                    alt={g.name}
-                    className="w-9 h-9 rounded-full object-cover border border-slate-200"
-                    referrerPolicy="no-referrer"
-                  />
+                  {g.avatar ? (
+                    <img
+                      src={g.avatar}
+                      alt={g.name}
+                      className="w-9 h-9 rounded-full object-cover border border-slate-200"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <div className="w-9 h-9 rounded-full bg-teal-100 text-teal-900 font-bold text-xs flex items-center justify-center border border-teal-200">
+                      {g.name
+                        .split(' ')
+                        .map((n) => n[0])
+                        .join('')
+                        .slice(0, 2)
+                        .toUpperCase()}
+                    </div>
+                  )}
                   {g.isVIP && (
                     <span className="absolute -top-1 -right-1 w-3 h-3 bg-teal-600 rounded-full border-2 border-white" />
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="font-bold text-xs truncate leading-snug">{g.name}</p>
-                  <p className="text-[10px] text-slate-400 truncate mt-0.5">{g.location}</p>
+                  <p className="text-[10px] text-slate-400 truncate mt-0.5">{g.location || g.phone || 'Guest'}</p>
                 </div>
               </button>
             );
@@ -578,12 +588,23 @@ export default function GuestsCRMView({
             >
               <div className="flex items-center gap-5">
                 <div className="relative shrink-0">
-                  <img
-                    src={selectedGuest.avatar}
-                    alt={selectedGuest.name}
-                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-4 border-slate-50 shadow-md"
-                    referrerPolicy="no-referrer"
-                  />
+                  {selectedGuest.avatar ? (
+                    <img
+                      src={selectedGuest.avatar}
+                      alt={selectedGuest.name}
+                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-4 border-slate-50 shadow-md"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-teal-100 text-teal-900 font-bold text-xl flex items-center justify-center border-4 border-slate-50 shadow-md">
+                      {selectedGuest.name
+                        .split(' ')
+                        .map((n) => n[0])
+                        .join('')
+                        .slice(0, 2)
+                        .toUpperCase()}
+                    </div>
+                  )}
                   <div className="absolute bottom-0 right-0 bg-white p-0.5 rounded-full shadow-md border border-slate-100 flex items-center justify-center">
                     <div className="bg-emerald-500 text-white rounded-full p-0.5">
                       <Check className="w-3 h-3 stroke-[3]" />

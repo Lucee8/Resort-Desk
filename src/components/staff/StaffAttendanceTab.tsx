@@ -30,80 +30,87 @@ export default function StaffAttendanceTab({
   onSelectStaff,
   triggerToast
 }: StaffAttendanceTabProps) {
-  const [currentMonth, setCurrentMonth] = useState('August 2024');
-  const [selectedDate, setSelectedDate] = useState<number>(24);
+  const now = new Date();
+  const [viewYear, setViewYear] = useState<number>(now.getFullYear());
+  const [viewMonthIndex, setViewMonthIndex] = useState<number>(now.getMonth());
+  const [selectedDate, setSelectedDate] = useState<number>(now.getDate());
   const [selectedDeptFilter, setSelectedDeptFilter] = useState<string>('All');
   const [automateBiometric, setAutomateBiometric] = useState(true);
 
-  const daysInMonth = 31;
-  const startDayOffset = 3; // Thursday is Aug 1st
+  const monthDate = new Date(viewYear, viewMonthIndex, 1);
+  const currentMonth = monthDate.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  const shortMonth = monthDate.toLocaleDateString('en-IN', { month: 'short' });
+  const daysInMonth = new Date(viewYear, viewMonthIndex + 1, 0).getDate();
+  // Monday = 0 ... Sunday = 6
+  const startDayOffset = (monthDate.getDay() + 6) % 7;
 
-  // Generate calendar dates
+  const isViewingCurrentMonth =
+    viewYear === now.getFullYear() && viewMonthIndex === now.getMonth();
+
+  const shiftMonth = (delta: number) => {
+    const next = new Date(viewYear, viewMonthIndex + delta, 1);
+    setViewYear(next.getFullYear());
+    setViewMonthIndex(next.getMonth());
+    setSelectedDate(1);
+  };
+
+  // Generate calendar dates derived from live staffList counts
+  const liveOnDutyCount = staffList.filter((s) => s.status === 'On Duty').length;
+  const liveOnLeaveCount = staffList.filter((s) => s.status === 'On Leave').length;
+
   const calendarDays = useMemo(() => {
     const days = [];
     for (let i = 1; i <= daysInMonth; i++) {
-      // Mock realistic stats for dates
-      const isToday = i === 24;
-      const isPast = i <= 24;
-      const isSunday = (i + startDayOffset - 1) % 7 === 0;
-
-      let presentCount = isPast ? (isSunday ? 10 : 12) : 12;
-      let onLeaveCount = isPast ? (i >= 24 && i <= 29 ? 2 : 1) : 1;
-      let lateCount = isPast ? (i % 4 === 0 ? 1 : 0) : 0;
-      let absentCount = isPast ? (i === 14 ? 1 : 0) : 0;
+      const isToday = isViewingCurrentMonth && i === now.getDate();
+      const dayOfWeek = new Date(viewYear, viewMonthIndex, i).getDay();
+      const isSunday = dayOfWeek === 0;
 
       days.push({
         dateNumber: i,
         isToday,
-        isPast,
         isSunday,
-        presentCount,
-        onLeaveCount,
-        lateCount,
-        absentCount
+        presentCount: isToday ? liveOnDutyCount : 0,
+        onLeaveCount: isToday ? liveOnLeaveCount : 0,
       });
     }
     return days;
-  }, [daysInMonth]);
+  }, [daysInMonth, isViewingCurrentMonth, viewYear, viewMonthIndex, liveOnDutyCount, liveOnLeaveCount]);
 
-  // Selected date breakdown
+  // Selected date breakdown derived from live staffList
   const selectedDayStaff = useMemo(() => {
-    return staffList.map(staff => {
-      let status: AttendanceStatus = 'Present';
-      let checkIn = '08:55 AM';
-      let checkOut = '06:05 PM';
-      let overtime = staff.overtimeHours > 0 ? `${staff.overtimeHours / 4}h` : undefined;
+    return staffList
+      .map((staff) => {
+        let status: AttendanceStatus = 'Present';
+        let checkIn = staff.todayShift?.split(' - ')[0] || '09:00 AM';
+        let checkOut = staff.todayShift?.split(' - ')[1] || '06:00 PM';
+        const overtime = staff.overtimeHours > 0 ? `${staff.overtimeHours}h` : undefined;
 
-      if (staff.name === 'Sneha Patil' && selectedDate >= 24 && selectedDate <= 29) {
-        status = 'On Leave';
-        checkIn = '---';
-        checkOut = '---';
-      } else if (staff.name === 'Tanvi Joshi' && selectedDate === 28) {
-        status = 'On Leave';
-        checkIn = '---';
-        checkOut = '---';
-      } else if (staff.name === 'Amit Sawant' && (selectedDate === 26 || selectedDate === 27)) {
-        status = 'On Leave';
-        checkIn = '---';
-        checkOut = '---';
-      } else if (staff.name === 'Rahul Bhosale' && selectedDate === 22) {
-        status = 'Late';
-        checkIn = '02:40 PM';
-        checkOut = '11:10 PM';
-      } else if (staff.status === 'Off Duty') {
-        checkIn = staff.todayShift.split(' - ')[0] || '02:00 PM';
-        checkOut = staff.todayShift.split(' - ')[1] || '11:00 PM';
-      }
+        if (staff.status === 'On Leave') {
+          status = 'On Leave';
+          checkIn = '---';
+          checkOut = '---';
+        } else if (staff.status === 'Absent') {
+          status = 'Absent';
+          checkIn = '---';
+          checkOut = '---';
+        } else if (staff.status === 'Late') {
+          status = 'Late';
+        } else if (staff.status === 'Off Duty') {
+          status = 'Holiday';
+          checkIn = '---';
+          checkOut = '---';
+        }
 
-      return {
-        ...staff,
-        dayStatus: status,
-        dayCheckIn: checkIn,
-        dayCheckOut: checkOut,
-        dayOvertime: overtime
-      };
-    }).filter(s => selectedDeptFilter === 'All' || s.department === selectedDeptFilter);
-  }, [staffList, selectedDate, selectedDeptFilter]);
+        return {
+          ...staff,
+          dayStatus: status,
+          dayCheckIn: checkIn,
+          dayCheckOut: checkOut,
+          dayOvertime: overtime,
+        };
+      })
+      .filter((s) => selectedDeptFilter === 'All' || s.department === selectedDeptFilter);
+  }, [staffList, selectedDeptFilter]);
 
   const presentTotal = selectedDayStaff.filter(s => s.dayStatus === 'Present').length;
   const leaveTotal = selectedDayStaff.filter(s => s.dayStatus === 'On Leave').length;
@@ -171,14 +178,14 @@ export default function StaffAttendanceTab({
             </div>
             <div className="flex items-center gap-1">
               <button 
-                onClick={() => triggerToast("Viewing July 2024 Archive")}
+                onClick={() => shiftMonth(-1)}
                 className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="text-xs font-bold text-slate-700 px-2">August 2024</span>
+              <span className="text-xs font-bold text-slate-700 px-2">{currentMonth}</span>
               <button 
-                onClick={() => triggerToast("Viewing September 2024 Schedule")}
+                onClick={() => shiftMonth(1)}
                 className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -288,10 +295,12 @@ export default function StaffAttendanceTab({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
             <div>
               <h4 className="font-bold text-base text-slate-900">
-                Aug {selectedDate}, 2024 Daily Roster
+                {shortMonth} {selectedDate}, {viewYear} Daily Roster
               </h4>
               <p className="text-xs text-slate-500">
-                {selectedDate === 24 ? "Today's Live Attendance Status" : `Historical Log for Aug ${selectedDate}`}
+                {isViewingCurrentMonth && selectedDate === now.getDate()
+                  ? "Today's Live Attendance Status"
+                  : `Attendance Roster for ${shortMonth} ${selectedDate}`}
               </p>
             </div>
             
@@ -333,7 +342,12 @@ export default function StaffAttendanceTab({
 
           {/* Scrollable list of staff for selected date */}
           <div className="flex flex-col gap-2 max-h-[380px] overflow-y-auto pr-1">
-            {selectedDayStaff.map((staff) => (
+            {selectedDayStaff.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-400">
+                No staff members in roster yet.
+              </div>
+            ) : (
+            selectedDayStaff.map((staff) => (
               <div
                 key={staff.id}
                 onClick={() => onSelectStaff(staff)}
@@ -375,7 +389,7 @@ export default function StaffAttendanceTab({
                   ) : staff.dayStatus === 'Late' ? (
                     <div>
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-50 text-orange-800 border border-orange-100">
-                        Late (40m)
+                        Late
                       </span>
                       <p className="text-[9px] text-slate-400 font-medium mt-0.5">
                         In: {staff.dayCheckIn}
@@ -390,15 +404,16 @@ export default function StaffAttendanceTab({
                   )}
                 </div>
               </div>
-            ))}
+            ))
+            )}
           </div>
 
           {/* Quick Mark selected day punch button */}
           <button
-            onClick={() => triggerToast(`Attendance verified and locked for Aug ${selectedDate}, 2024.`)}
+            onClick={() => triggerToast(`Attendance verified and locked for ${shortMonth} ${selectedDate}, ${viewYear}.`)}
             className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-colors cursor-pointer"
           >
-            Lock & Verify Aug {selectedDate} Timesheet
+            Lock &amp; Verify {shortMonth} {selectedDate} Timesheet
           </button>
         </div>
 

@@ -28,6 +28,7 @@ import EmergencySafetySection from './EmergencySafetySection';
 interface SettingsViewProps {
   settings: ResortDeskSettings;
   onSaveSettings: (nextSettings: ResortDeskSettings) => Promise<void>;
+  onClearDemoData?: () => Promise<void>;
   onNavigateToBilling?: () => void;
   triggerToast?: (msg: string) => void;
 }
@@ -35,6 +36,7 @@ interface SettingsViewProps {
 export default function SettingsView({
   settings: incomingSettings,
   onSaveSettings,
+  onClearDemoData,
   onNavigateToBilling,
   triggerToast,
 }: SettingsViewProps) {
@@ -176,6 +178,8 @@ export default function SettingsView({
               setActiveSection(id);
               setSearchQuery('');
             }}
+            integrationsCount={settings.integrations.filter((i) => i.status === 'Connected').length}
+            myraEnabled={settings.myraEngine.enabled}
           />
         </div>
       </div>
@@ -402,6 +406,7 @@ export default function SettingsView({
           {activeSection === 'backup-data' && (
             <BackupDataSection
               backupHistory={settings.backups}
+              settingsSnapshot={settings}
               onTakeBackup={() => {
                 const newBk: BackupHistoryItem = {
                   id: `bk-${Date.now()}`,
@@ -417,6 +422,7 @@ export default function SettingsView({
                 };
                 setSettings({ ...settings, backups: [newBk, ...settings.backups] });
               }}
+              onClearDemoData={onClearDemoData}
               triggerToast={triggerToast}
             />
           )}

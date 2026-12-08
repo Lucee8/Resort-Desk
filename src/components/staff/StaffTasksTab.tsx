@@ -36,7 +36,7 @@ export default function StaffTasksTab({
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDept, setNewTaskDept] = useState('Housekeeping');
   const [newTaskAssignedTo, setNewTaskAssignedTo] = useState(staffList[0]?.name || '');
-  const [newTaskLocation, setNewTaskLocation] = useState('Villa 104');
+  const [newTaskLocation, setNewTaskLocation] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState<'Urgent' | 'High' | 'Normal'>('Normal');
 
   const filteredTasks = tasks.filter(t => {
@@ -57,8 +57,8 @@ export default function StaffTasksTab({
       title: newTaskTitle,
       department: newTaskDept as any,
       assignedToName: newTaskAssignedTo,
-      assignedToId: staff?.id || 'staff-1',
-      assignedToAvatar: staff?.avatar || 'VK',
+      assignedToId: staff?.id || '',
+      assignedToAvatar: staff?.avatar || (newTaskAssignedTo || 'ST').slice(0, 2).toUpperCase(),
       location: newTaskLocation,
       priority: newTaskPriority,
       status: 'Pending',
@@ -274,7 +274,7 @@ export default function StaffTasksTab({
                     type="text"
                     value={newTaskLocation}
                     onChange={(e) => setNewTaskLocation(e.target.value)}
-                    placeholder="e.g. Villa 104 or Main Pool"
+                    placeholder="e.g. Cottage 101 or Main Pool"
                     className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
                   />
                 </div>

@@ -18,28 +18,28 @@ export default function AddStaffModal({
   const [name, setName] = useState(staffToEdit?.name || '');
   const [role, setRole] = useState<StaffRole>(staffToEdit?.role || 'Front Desk Associate');
   const [department, setDepartment] = useState<StaffDepartment>(staffToEdit?.department || 'Front Desk');
-  const [phone, setPhone] = useState(staffToEdit?.phone || '+91 98200 12345');
+  const [phone, setPhone] = useState(staffToEdit?.phone || '');
   const [email, setEmail] = useState(staffToEdit?.email || '');
-  const [baseSalary, setBaseSalary] = useState(staffToEdit?.baseSalary ? String(staffToEdit.baseSalary) : '28000');
+  const [baseSalary, setBaseSalary] = useState(staffToEdit?.baseSalary ? String(staffToEdit.baseSalary) : '');
   const [shift, setShift] = useState(staffToEdit?.todayShift || '09:00 AM - 06:00 PM');
   const [employmentType, setEmploymentType] = useState<EmploymentType>(staffToEdit?.employmentType || 'Full-time');
-  const [skills, setSkills] = useState(staffToEdit?.skills.join(', ') || 'Guest Relations, Opera PMS, English, Marathi');
-  const [bankName, setBankName] = useState(staffToEdit?.bankDetails?.bankName || 'HDFC Bank - Malvan');
-  const [accountNumber, setAccountNumber] = useState(staffToEdit?.bankDetails?.accountNumber || '•••• •••• 4589');
+  const [skills, setSkills] = useState(staffToEdit?.skills.join(', ') || '');
+  const [bankName, setBankName] = useState(staffToEdit?.bankDetails?.bankName || '');
+  const [accountNumber, setAccountNumber] = useState(staffToEdit?.bankDetails?.accountNumber || '');
 
   React.useEffect(() => {
     if (staffToEdit) {
       setName(staffToEdit.name || '');
       setRole(staffToEdit.role || 'Front Desk Associate');
       setDepartment(staffToEdit.department || 'Front Desk');
-      setPhone(staffToEdit.phone || '+91 98200 12345');
+      setPhone(staffToEdit.phone || '');
       setEmail(staffToEdit.email || '');
-      setBaseSalary(staffToEdit.baseSalary ? String(staffToEdit.baseSalary) : '28000');
+      setBaseSalary(staffToEdit.baseSalary ? String(staffToEdit.baseSalary) : '');
       setShift(staffToEdit.todayShift || '09:00 AM - 06:00 PM');
       setEmploymentType(staffToEdit.employmentType || 'Full-time');
-      setSkills(staffToEdit.skills.join(', ') || 'Guest Relations, Opera PMS, English, Marathi');
-      setBankName(staffToEdit.bankDetails?.bankName || 'HDFC Bank - Malvan');
-      setAccountNumber(staffToEdit.bankDetails?.accountNumber || '•••• •••• 4589');
+      setSkills(staffToEdit.skills.join(', ') || '');
+      setBankName(staffToEdit.bankDetails?.bankName || '');
+      setAccountNumber(staffToEdit.bankDetails?.accountNumber || '');
     }
   }, [staffToEdit]);
 
@@ -47,8 +47,10 @@ export default function AddStaffModal({
     e.preventDefault();
     if (!name) return;
 
-    const salaryNum = parseFloat(baseSalary) || 25000;
+    const salaryNum = parseFloat(baseSalary) || 0;
     const initials = name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+    const joinLabel = new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    const deductions = staffToEdit?.deductions ?? 0;
 
     onSaveStaff({
       ...(staffToEdit ? { id: staffToEdit.id } : {}),
@@ -56,7 +58,7 @@ export default function AddStaffModal({
       role,
       department,
       phone,
-      email: email || `${name.toLowerCase().replace(/\s+/g, '.')}@resortdesk.ai`,
+      email,
       baseSalary: salaryNum,
       todayShift: shift,
       employmentType,
@@ -64,25 +66,25 @@ export default function AddStaffModal({
       avatar: initials,
       avatarBg: 'bg-teal-100 text-teal-800',
       status: staffToEdit?.status || 'On Duty',
-      attendanceRate: staffToEdit?.attendanceRate || 98.0,
-      performanceScore: staffToEdit?.performanceScore || 4.8,
-      tasksCompleted: staffToEdit?.tasksCompleted || 0,
-      taskCompletionRate: staffToEdit?.taskCompletionRate || 98,
-      responseTimeMins: staffToEdit?.responseTimeMins || 6.0,
-      guestRating: staffToEdit?.guestRating || 4.8,
-      complaintsCount: 0,
-      overtimeHours: staffToEdit?.overtimeHours || 0,
-      overtimePay: staffToEdit?.overtimePay || 0,
-      bonus: staffToEdit?.bonus || 0,
-      deductions: staffToEdit?.deductions || 800,
-      netPay: salaryNum - (staffToEdit?.deductions || 800),
+      attendanceRate: staffToEdit?.attendanceRate ?? 0,
+      performanceScore: staffToEdit?.performanceScore ?? 0,
+      tasksCompleted: staffToEdit?.tasksCompleted ?? 0,
+      taskCompletionRate: staffToEdit?.taskCompletionRate ?? 0,
+      responseTimeMins: staffToEdit?.responseTimeMins ?? 0,
+      guestRating: staffToEdit?.guestRating ?? 0,
+      complaintsCount: staffToEdit?.complaintsCount ?? 0,
+      overtimeHours: staffToEdit?.overtimeHours ?? 0,
+      overtimePay: staffToEdit?.overtimePay ?? 0,
+      bonus: staffToEdit?.bonus ?? 0,
+      deductions,
+      netPay: Math.max(0, salaryNum - deductions),
       payrollStatus: staffToEdit?.payrollStatus || 'Ready',
-      joinDate: staffToEdit?.joinDate || 'August 2024',
-      leaveBalance: staffToEdit?.leaveBalance || { casual: 5, sick: 7, annual: 10, emergency: 2 },
+      joinDate: staffToEdit?.joinDate || joinLabel,
+      leaveBalance: staffToEdit?.leaveBalance || { casual: 0, sick: 0, annual: 0, emergency: 0 },
       bankDetails: {
         bankName,
         accountNumber,
-        ifsc: 'HDFC0001824'
+        ifsc: staffToEdit?.bankDetails?.ifsc || ''
       }
     });
 
@@ -162,6 +164,7 @@ export default function AddStaffModal({
               <input
                 type="text"
                 required
+                placeholder="+91 98XXXXXXXX"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
@@ -172,7 +175,7 @@ export default function AddStaffModal({
               <label className="font-bold text-slate-700 block mb-1">Email Address</label>
               <input
                 type="email"
-                placeholder="staff@resortdesk.ai"
+                placeholder="staff@mykonoscottage.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
@@ -187,6 +190,7 @@ export default function AddStaffModal({
               <input
                 type="number"
                 required
+                placeholder="0"
                 value={baseSalary}
                 onChange={(e) => setBaseSalary(e.target.value)}
                 className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
