@@ -1,4 +1,4 @@
-import {
+import type {
   ResortProfileSettings,
   StaffRoleItem,
   ModulePermissionRow,
@@ -22,7 +22,7 @@ import {
   EmergencyContactItem,
   SettingsSearchIndexItem,
   ResortDeskSettings
-} from '../types';
+} from '../types.ts';
 
 export const settingsSearchIndex: SettingsSearchIndexItem[] = [
   // GENERAL

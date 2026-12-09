@@ -1,4 +1,4 @@
-import { AppModuleId, PermissionAction, StaffAccountRole, StaffDepartment } from '../types';
+import type { AppModuleId, PermissionAction, StaffAccountRole, StaffDepartment } from '../types.ts';
 
 export interface RoleDefinition {
   role: StaffAccountRole;

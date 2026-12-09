@@ -26,7 +26,7 @@ import {
 } from '../src/utils/bookingUtils.ts';
 import {
   assertStaffPermission,
-  AuthenticatedStaffContext,
+  type AuthenticatedStaffContext,
   buildFirestoreDocName,
   fsBeginTransaction,
   fsCommitTransaction,

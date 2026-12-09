@@ -1,4 +1,4 @@
-import {
+import type {
   BillingGSTSettings,
   Booking,
   BookingRoomAllocation,
@@ -6,8 +6,8 @@ import {
   MealPlanType,
   RoomUnit,
   WhatsAppSettingsConfig,
-} from '../types';
-import { initialBillingGSTSettings, initialWhatsAppConfig } from '../data/settingsData';
+} from '../types.ts';
+import { initialBillingGSTSettings, initialWhatsAppConfig } from '../data/settingsData.ts';
 
 export const PROPERTY_SETTINGS_STORAGE_KEY = 'resortdesk_settings_v2';
 
