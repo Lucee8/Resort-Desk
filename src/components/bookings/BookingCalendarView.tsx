@@ -64,6 +64,8 @@ import GuestDetailsDrawer from './GuestDetailsDrawer';
 import RecordPaymentModal from './RecordPaymentModal';
 import PrintableInvoiceVoucherModal from './PrintableInvoiceVoucherModal';
 import WhatsAppDispatchModal from './WhatsAppDispatchModal';
+import AIBookingAssistantPanel from './AIBookingAssistantPanel';
+import type { ConfirmActionResponse } from '../../services/aiAssistantService';
 
 type CalendarRangeMode = '7' | '14' | '30' | 'month';
 type CalendarStatusFilter =
@@ -97,7 +99,7 @@ export default function BookingCalendarView({
   onNavigateTab,
   triggerToast,
 }: BookingCalendarViewProps) {
-  const { firestoreStatus, hasPermission, staffProfile, user } = useAuth();
+  const { firestoreStatus, hasPermission, staffProfile, user, role, accountStatus } = useAuth();
   const canManageBookings = hasPermission('manage_bookings');
   const canExportReports = hasPermission('export_reports') || canManageBookings;
 
@@ -1514,6 +1516,22 @@ export default function BookingCalendarView({
             </div>
           </div>
         </div>
+      )}
+
+      {accountStatus === 'active' && (
+        <AIBookingAssistantPanel
+          staffName={staffActor}
+          staffRole={role}
+          onSelectBooking={(bookingId) => {
+            setSelectedBookingId(bookingId);
+          }}
+          onActionConfirmed={(outcome: ConfirmActionResponse) => {
+            triggerToast(outcome.message);
+            if (outcome.booking?.id && outcome.actionType !== 'cancel_reservation') {
+              setSelectedBookingId(outcome.booking.id);
+            }
+          }}
+        />
       )}
     </div>
   );
