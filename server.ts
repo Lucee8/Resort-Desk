@@ -1,8 +1,9 @@
+import type { Server } from 'node:http';
 import dotenv from 'dotenv';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import express, { type NextFunction, type Request, type Response } from 'express';
+import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import {
   cancelPendingAssistantAction,
   confirmPendingAssistantAction,
@@ -22,9 +23,15 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Load .env and .env.local if present (runtime Secrets override cleanly)
-dotenv.config({ path: path.join(__dirname, '.env') });
-dotenv.config({ path: path.join(__dirname, '.env.local'), override: false });
+// Load local .env / .env.local if present without overwriting platform environment variables
+const envPath = path.join(__dirname, '.env');
+const envLocalPath = path.join(__dirname, '.env.local');
+if (fs.existsSync(envPath)) {
+  dotenv.config({ path: envPath, override: false, quiet: true });
+}
+if (fs.existsSync(envLocalPath)) {
+  dotenv.config({ path: envLocalPath, override: false, quiet: true });
+}
 
 function wantsEventStream(req: Request): boolean {
   const accept = req.headers.accept || '';
@@ -66,7 +73,8 @@ function createRequestAbortController(req: Request, res: Response): {
   };
 }
 
-export function createResortDeskApp() {
+export function createResortDeskApp(options: { attachErrorHandler?: boolean } = {}): Express {
+  const { attachErrorHandler = true } = options;
   const app = express();
   app.use(express.json({ limit: '20mb' }));
 
@@ -277,6 +285,14 @@ export function createResortDeskApp() {
     res.status(404).json({ error: 'API route not found.', code: 'not_found' });
   });
 
+  if (attachErrorHandler) {
+    mountExpressErrorHandler(app);
+  }
+
+  return app;
+}
+
+function mountExpressErrorHandler(app: Express) {
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof ServerHttpError) {
       res.status(err.status).json({
@@ -289,25 +305,69 @@ export function createResortDeskApp() {
     const message = err instanceof Error ? err.message : 'Unexpected server error.';
     res.status(500).json({ error: message, code: 'internal_error' });
   });
-
-  return app;
 }
 
-async function startServer() {
-  const app = createResortDeskApp();
-  const PORT = Number(process.env.PORT) || 3000;
-  const isProd = process.env.NODE_ENV === 'production';
+function resolveListenPort(): number {
+  const raw = Number(process.env.PORT);
+  return Number.isFinite(raw) && raw > 0 ? raw : 3000;
+}
 
-  if (!isProd) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'custom',
+function isProductionMode(distPath: string): boolean {
+  if (process.env.NODE_ENV === 'production') return true;
+  const isExplicitDev =
+    process.env.NODE_ENV === 'development' ||
+    process.env.DISABLE_HMR === 'true' ||
+    process.env.npm_lifecycle_event === 'dev';
+  const hasBuiltDist = fs.existsSync(path.join(distPath, 'index.html'));
+  return !isExplicitDev && hasBuiltDist;
+}
+
+let activeApp: Express | null = null;
+let activeServer: Server | null = null;
+
+export function startServer(): { app: Express; server: Server } {
+  if (activeApp && activeServer) {
+    return { app: activeApp, server: activeServer };
+  }
+
+  const app = createResortDeskApp({ attachErrorHandler: false });
+  const PORT = resolveListenPort();
+  const distPath = path.join(__dirname, 'dist');
+  const isProd = isProductionMode(distPath);
+
+  if (isProd) {
+    const indexHtmlPath = path.join(distPath, 'index.html');
+    app.use(express.static(distPath));
+    app.get('*', (_req: Request, res: Response, next: NextFunction) => {
+      if (!fs.existsSync(indexHtmlPath)) {
+        res.status(503).send('Frontend build not found. Run "npm run build" first.');
+        return;
+      }
+      res.sendFile(indexHtmlPath, (err) => {
+        if (err) next(err);
+      });
     });
-    app.use(vite.middlewares);
+  } else {
+    // Start Vite dev middleware asynchronously so app.listen() binds immediately
+    const vitePromise = import('vite').then(({ createServer: createViteServer }) =>
+      createViteServer({
+        server: { middlewareMode: true },
+        appType: 'custom',
+      })
+    );
+
+    app.use(async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const vite = await vitePromise;
+        vite.middlewares(req, res, next);
+      } catch (err) {
+        next(err);
+      }
+    });
 
     app.get('*', async (req: Request, res: Response, next: NextFunction) => {
       try {
+        const vite = await vitePromise;
         const htmlPath = path.join(__dirname, 'index.html');
         const template = fs.readFileSync(htmlPath, 'utf-8');
         const html = await vite.transformIndexHtml(req.originalUrl, template);
@@ -316,24 +376,24 @@ async function startServer() {
         next(e);
       }
     });
-  } else {
-    const distPath = path.join(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req: Request, res: Response) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`ResortDesk AI server listening on port ${PORT} (${isProd ? 'production' : 'dev'})`);
+  mountExpressErrorHandler(app);
+
+  const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(
+      `ResortDesk AI server listening on port ${PORT} (${isProd ? 'production' : 'dev'})`
+    );
   });
+
+  activeApp = app;
+  activeServer = server;
+  return { app, server };
 }
 
-const isDirectExecution =
-  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
-if (isDirectExecution) {
-  startServer().catch((err) => {
-    console.error('Failed to start ResortDesk AI server:', err);
-    process.exit(1);
-  });
+// Start listening immediately unless an isolated test runner explicitly opts out
+if (process.env.RESORTDESK_DISABLE_AUTOSTART !== '1') {
+  startServer();
 }
+
+export default activeApp;
